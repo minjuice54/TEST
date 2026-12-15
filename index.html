@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전자칠판 점검</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f4f5f7; color: #1d2433; }
+  header { background: #1d2433; color: #fff; padding: 20px 32px; }
+  header h1 { margin: 0; font-size: 30px; }
+  header p { margin: 6px 0 0; font-size: 17px; color: #c9cfdb; }
+  main { padding: 24px 32px 48px; max-width: 1400px; margin: 0 auto; }
+  .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .big { flex: 1 1 320px; background: #fff; border-radius: 14px; padding: 20px 24px; border: 3px solid #d7dbe3; }
+  .big h2 { margin: 0 0 6px; font-size: 20px; color: #5b6475; font-weight: 600; }
+  .big .v { font-size: 30px; font-weight: 700; }
+  .big.ok { border-color: #2e9e5b; } .big.ok .v { color: #2e9e5b; }
+  .big.warn { border-color: #d99a1c; } .big.warn .v { color: #b47d0e; }
+  .big.fail { border-color: #d64545; } .big.fail .v { color: #d64545; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px 18px; border-left: 8px solid #c3c8d2; }
+  .card .t { font-size: 18px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card .s { font-size: 22px; }
+  .card .d { margin-top: 6px; font-size: 15px; color: #4a5263; word-break: break-all; line-height: 1.45; }
+  .card.ok { border-left-color: #2e9e5b; } .card.warn { border-left-color: #d99a1c; } .card.fail { border-left-color: #d64545; } .card.skip { border-left-color: #9aa1ae; }
+  section { margin-top: 28px; }
+  section h3 { font-size: 22px; margin: 0 0 12px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  button { font-size: 20px; font-weight: 700; padding: 14px 26px; border-radius: 10px; border: 0; background: #2f5bd3; color: #fff; cursor: pointer; }
+  button:disabled { background: #a8b3cc; cursor: default; }
+  input[type=text] { font-size: 17px; padding: 12px 14px; border-radius: 8px; border: 2px solid #c3c8d2; flex: 1 1 420px; min-width: 260px; }
+  .stage { position: relative; display: inline-block; margin-top: 14px; background: #000; border-radius: 12px; overflow: hidden; max-width: 100%; }
+  .stage video, .stage canvas { display: block; max-width: 100%; transform: scaleX(-1); }
+  .stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .live { font-size: 20px; font-weight: 700; margin-top: 10px; }
+  textarea { width: 100%; height: 190px; font-size: 15px; font-family: monospace; padding: 12px; border-radius: 10px; border: 2px solid #c3c8d2; margin-top: 10px; }
+  .hint { font-size: 16px; color: #5b6475; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>데블스플랜 행사 · 전자칠판 점검</h1>
+  <p>이 화면이 열리면 기본 검사가 자동으로 진행돼요. 아래 카메라·동작 인식 검사 버튼도 눌러 주세요. 끝나면 화면 전체를 사진으로 찍어 보내 주세요.</p>
+</header>
+<main>
+  <div class="summary">
+    <div class="big" id="sum-game"><h2>일반 게임 (수리·인지·관찰·언어·추리)</h2><div class="v">검사 중…</div></div>
+    <div class="big" id="sum-body"><h2>신체영역 (카메라 동작 인식)</h2><div class="v">아래 버튼으로 검사</div></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <section>
+    <h3>실시간 연결 검사 (Firebase)</h3>
+    <div class="row">
+      <input type="text" id="dburl" placeholder="Firebase DB 주소 (예: https://○○○.firebasedatabase.app) — 없으면 비워 두세요">
+      <button id="btn-db">연결 검사</button>
+    </div>
+    <p class="hint">기존에 쓰던 Firebase 주소를 넣으면 실제 연결까지 확인해요. 비워 두면 이 항목만 건너뛰어요.</p>
+  </section>
+
+  <section>
+    <h3>카메라 · 동작 인식 검사</h3>
+    <div class="row">
+      <button id="btn-cam">① 카메라 켜기</button>
+      <button id="btn-pose" disabled>② 동작 인식 시작</button>
+    </div>
+    <p class="hint">카메라 권한 창이 뜨면 '허용'을 눌러 주세요. 동작 인식은 카메라 앞 2~3m에 한 사람이 서서 팔을 움직여 보세요.</p>
+    <div class="stage" id="stage" style="display:none">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="live" id="live"></div>
+  </section>
+
+  <section>
+    <h3>결과 요약</h3>
+    <p class="hint">사진 대신 이 글을 복사해서 보내 주셔도 돼요.</p>
+    <textarea id="report" readonly></textarea>
+  </section>
+</main>
+
+<script>
+(function () {
+  var MP_VER = '0.10.14';
+  var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
+  var MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+
+  var results = {};
+  var order = [];
+  var ICON = { ok: '✅', warn: '⚠️', fail: '❌', skip: '➖', wait: '⏳', info: 'ℹ️' };
+
+  function $(id) { return document.getElementById(id); }
+
+  function setCheck(key, title, status, detail) {
+    if (!results[key]) {
+      order.push(key);
+      var el = document.createElement('div');
+      el.id = 'c-' + key;
+      el.className = 'card';
+      el.innerHTML = '<div class="t"><span></span><span class="s"></span></div><div class="d"></div>';
+      $('grid').appendChild(el);
+    }
+    results[key] = { title: title, status: status, detail: detail || '' };
+    var card = $('c-' + key);
+    card.className = 'card ' + (status === 'info' || status === 'wait' ? '' : status);
+    card.querySelector('.t span').textContent = title;
+    card.querySelector('.s').textContent = ICON[status] || '';
+    card.querySelector('.d').textContent = detail || '';
+    updateSummary();
+  }
+
+  function st(key) { return results[key] ? results[key].status : 'wait'; }
+
+  function setBig(id, cls, text) {
+    var el = $(id);
+    el.className = 'big ' + cls;
+    el.querySelector('.v').textContent = text;
+  }
+
+  function updateSummary() {
+    var core = ['https', 'es6', 'cdn', 'websocket'];
+    var anyFail = false, anyWait = false, anyWarn = false;
+    for (var i = 0; i < core.length; i++) {
+      var s = st(core[i]);
+      if (s === 'fail') anyFail = true;
+      else if (s === 'wait') anyWait = true;
+      else if (s === 'warn') anyWarn = true;
+    }
+    var db = st('firebase');
+    if (db === 'fail') anyFail = true;
+    if (anyFail) setBig('sum-game', 'fail', '❌ 문제 있음 — 아래 빨간 항목 확인');
+    else if (anyWait) setBig('sum-game', '', '검사 중…');
+    else if (anyWarn) setBig('sum-game', 'warn', '⚠️ 대부분 가능 — 노란 항목 확인');
+    else setBig('sum-game', 'ok', db === 'ok' ? '✅ 가능 (실시간 연결까지 확인)' : '✅ 가능');
+
+    var cam = st('camera'), pose = st('pose');
+    if (cam === 'fail') setBig('sum-body', 'fail', '❌ 카메라 사용 불가 → 대비책 필요');
+    else if (pose === 'fail') setBig('sum-body', 'fail', '❌ 동작 인식 불가 → 대비책 필요');
+    else if (pose === 'ok') setBig('sum-body', 'ok', '✅ 가능');
+    else if (pose === 'warn') setBig('sum-body', 'warn', '⚠️ 느리지만 가능 — 단순한 게임으로');
+    else if (cam === 'ok') setBig('sum-body', '', '카메라 OK · 동작 인식 검사 필요');
+    updateReport();
+  }
+
+  function updateReport() {
+    var lines = ['[전자칠판 점검 결과] ' + new Date().toLocaleString()];
+    lines.push('일반 게임: ' + $('sum-game').querySelector('.v').textContent);
+    lines.push('신체영역: ' + $('sum-body').querySelector('.v').textContent);
+    lines.push('');
+    for (var i = 0; i < order.length; i++) {
+      var r = results[order[i]];
+      lines.push((ICON[r.status] || '') + ' ' + r.title + ' — ' + r.detail);
+    }
+    $('report').value = lines.join('\n');
+  }
+
+  function xhrGet(url, timeoutMs, done) {
+    var finished = false;
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', url, true);
+      x.timeout = timeoutMs;
+      x.onreadystatechange = function () {
+        if (x.readyState === 4 && !finished) { finished = true; done(x.status); }
+      };
+      x.ontimeout = function () { if (!finished) { finished = true; done(-1); } };
+      x.send();
+    } catch (e) { if (!finished) { finished = true; done(0); } }
+  }
+
+  // 1. 브라우저 정보
+  var ua = navigator.userAgent;
+  var name = '알 수 없음';
+  var m;
+  if ((m = ua.match(/Whale\/([\d.]+)/))) name = '네이버 웨일 ' + m[1];
+  else if ((m = ua.match(/SamsungBrowser\/([\d.]+)/))) name = '삼성 인터넷 ' + m[1];
+  else if ((m = ua.match(/Edg(e|A|iOS)?\/([\d.]+)/))) name = '엣지 ' + m[2];
+  else if ((m = ua.match(/Firefox\/([\d.]+)/))) name = '파이어폭스 ' + m[1];
+  else if ((m = ua.match(/Chrome\/([\d.]+)/))) name = (/; wv\)/.test(ua) ? '안드로이드 기본 브라우저(크롬 기반) ' : '크롬 계열 ') + m[1];
+  else if ((m = ua.match(/Version\/([\d.]+).*Safari/))) name = '사파리 ' + m[1];
+  else if (/Trident|MSIE/.test(ua)) name = '인터넷 익스플로러';
+  var os = /Android/.test(ua) ? '안드로이드' : /Windows/.test(ua) ? '윈도우' : /CrOS/.test(ua) ? '크롬OS' : /Mac/.test(ua) ? '맥' : /Linux/.test(ua) ? '리눅스' : '알 수 없음';
+  setCheck('browser', '브라우저', 'info', name + ' · ' + os + ' · ' + ua);
+
+  // 2. 화면 크기
+  var w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
+  setCheck('screen', '화면 크기', w >= 1280 ? 'ok' : 'warn',
+    '창 ' + w + '×' + h + ' · 화면 ' + screen.width + '×' + screen.height + ' · 배율 ' + dpr + (w >= 1280 ? '' : ' (가로가 좁아요. 전체 화면으로 다시 확인)'));
+
+  // 3. HTTPS
+  var secure = window.isSecureContext || location.protocol === 'https:' || location.hostname === 'localhost';
+  setCheck('https', '보안 연결(HTTPS)', secure ? 'ok' : 'fail',
+    secure ? location.protocol + ' — 카메라 사용 조건 충족' : 'https 주소로 열어야 카메라를 쓸 수 있어요');
+
+  // 4. 최신 자바스크립트
+  var es6 = false;
+  try { es6 = new Function('let a = () => 1; class B {}; const c = `x${a()}`; return c === "x1";')(); } catch (e) { es6 = false; }
+  var hasPromise = typeof Promise !== 'undefined';
+  setCheck('es6', '최신 자바스크립트', es6 && hasPromise ? 'ok' : 'fail',
+    es6 && hasPromise ? '지원함' : '오래된 브라우저라 게임 화면이 안 돌아갈 수 있어요');
+
+  // 5. 모듈 스크립트
+  var modules = 'noModule' in document.createElement('script');
+  setCheck('module', '모듈 스크립트', modules ? 'ok' : 'warn', modules ? '지원함' : '미지원 — 동작 인식 불가, 일반 게임은 별도 방식으로 가능');
+
+  // 6. WebAssembly
+  var wasm = typeof WebAssembly === 'object';
+  setCheck('wasm', 'WebAssembly', wasm ? 'ok' : 'warn', wasm ? '지원함 (동작 인식에 필요)' : '미지원 — 동작 인식 불가');
+
+  // 7. WebGL
+  (function () {
+    var c = document.createElement('canvas');
+    var gl = null, ver = '';
+    try { gl = c.getContext('webgl2'); ver = 'WebGL2'; } catch (e) {}
+    if (!gl) { try { gl = c.getContext('webgl') || c.getContext('experimental-webgl'); ver = 'WebGL1'; } catch (e2) {} }
+    if (!gl) { setCheck('webgl', '그래픽 가속(WebGL)', 'warn', '미지원 — 동작 인식이 느릴 수 있어요'); return; }
+    var renderer = '';
+    try {
+      var ext = gl.getExtension('WEBGL_debug_renderer_info');
+      renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    } catch (e3) {}
+    setCheck('webgl', '그래픽 가속(WebGL)', 'ok', ver + (renderer ? ' · ' + renderer : ''));
+  })();
+
+  // 8. 외부 파일(CDN) 접속
+  setCheck('cdn', '외부 파일 서버 접속', 'wait', '확인 중…');
+  xhrGet(MP_BASE + '/package.json', 8000, function (status) {
+    if (status >= 200 && status < 400) setCheck('cdn', '외부 파일 서버 접속', 'ok', 'cdn.jsdelivr.net 접속됨');
+    else setCheck('cdn', '외부 파일 서버 접속', 'fail', '접속 안 됨(' + status + ') — 학교망에서 막혔을 수 있어요');
+  });
+  setCheck('model', '동작 인식 모델 서버', 'wait', '확인 중…');
+  xhrGet('https://storage.googleapis.com/mediapipe-models/', 8000, function (status) {
+    if (status > 0) setCheck('model', '동작 인식 모델 서버', 'ok', 'storage.googleapis.com 접속됨');
+    else setCheck('model', '동작 인식 모델 서버', 'warn', '응답 없음(' + status + ') — 동작 인식 시작 때 다시 확인돼요');
+  });
+
+  // 9. WebSocket
+  var ws = typeof WebSocket !== 'undefined';
+  setCheck('websocket', '실시간 통신(WebSocket)', ws ? 'ok' : 'fail', ws ? '지원함' : '미지원 — 실시간 화면 전환이 안 될 수 있어요');
+
+  // 10. 전체 화면, 터치
+  var fs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  setCheck('fullscreen', '전체 화면', fs ? 'ok' : 'warn', fs ? '지원함' : '미지원 — 브라우저 메뉴로 전체 화면 사용');
+  var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  setCheck('touch', '터치', touch ? 'ok' : 'info', touch ? '터치 지원 (최대 ' + (navigator.maxTouchPoints || '?') + '점)' : '터치 신호 없음');
+
+  // 11. Firebase
+  setCheck('firebase', 'Firebase 실시간 DB', 'skip', 'DB 주소를 넣고 연결 검사를 누르면 확인해요');
+  try { var saved = localStorage.getItem('boardcheck.db'); if (saved) $('dburl').value = saved; } catch (e) {}
+  $('btn-db').onclick = function () {
+    var url = ($('dburl').value || '').replace(/\s+/g, '').replace(/\/+$/, '');
+    if (!url) { setCheck('firebase', 'Firebase 실시간 DB', 'skip', '주소 없음 — 건너뜀'); return; }
+    if (!/^https:\/\//.test(url)) url = 'https://' + url;
+    try { localStorage.setItem('boardcheck.db', url); } catch (e) {}
+    setCheck('firebase', 'Firebase 실시간 DB', 'wait', '연결 중…');
+    xhrGet(url + '/.json?shallow=true', 8000, function (status) {
+      if (status === 200 || status === 401 || status === 403) setCheck('firebase', 'Firebase 실시간 DB', 'ok', '서버 응답 ' + status + ' — 연결됨');
+      else setCheck('firebase', 'Firebase 실시간 DB', 'fail', '응답 ' + status + ' — 주소를 확인하거나 학교망 차단 여부 확인');
+    });
+  };
+
+  // 12. 카메라
+  var video = $('video'), canvas = $('overlay'), stream = null;
+  setCheck('camera', '카메라', 'skip', '① 카메라 켜기 버튼으로 검사');
+  setCheck('pose', '동작 인식', 'skip', '② 동작 인식 시작 버튼으로 검사');
+
+  $('btn-cam').onclick = function () {
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) {
+      setCheck('camera', '카메라', 'fail', '이 브라우저는 웹에서 카메라를 쓸 수 없어요');
+      return;
+    }
+    setCheck('camera', '카메라', 'wait', '권한 요청 중… 허용을 눌러 주세요');
+    md.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      $('stage').style.display = 'inline-block';
+      video.onloadedmetadata = function () {
+        try { video.play(); } catch (e) {}
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        var label = '';
+        try { label = s.getVideoTracks()[0].label; } catch (e2) {}
+        setCheck('camera', '카메라', 'ok', video.videoWidth + '×' + video.videoHeight + (label ? ' · ' + label : ''));
+        $('btn-pose').disabled = !modules || !wasm;
+        if (!modules || !wasm) setCheck('pose', '동작 인식', 'fail', '브라우저가 필요한 기능(모듈/WebAssembly)을 지원하지 않아요');
+      };
+    }).catch(function (err) {
+      var msg = err && err.name === 'NotAllowedError' ? '권한이 거부됐어요 (설정에서 카메라 허용 후 다시)' :
+                err && err.name === 'NotFoundError' ? '카메라 장치를 찾지 못했어요' :
+                err && err.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요' :
+                '오류: ' + (err && (err.name + ' ' + err.message));
+      setCheck('camera', '카메라', 'fail', msg);
+    });
+  };
+
+  // 13. 동작 인식
+  var landmarker = null, running = false;
+  var LINKS = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+
+  window.__mpLoaded = function (err, mod) {
+    if (err || !mod) { setCheck('pose', '동작 인식', 'fail', '인식 프로그램을 불러오지 못했어요: ' + (err && err.message)); $('btn-pose').disabled = false; return; }
+    setCheck('pose', '동작 인식', 'wait', '모델 준비 중… (처음엔 10~30초)');
+    var t0 = Date.now();
+    mod.FilesetResolver.forVisionTasks(MP_BASE + '/wasm').then(function (files) {
+      function make(delegate) {
+        return mod.PoseLandmarker.createFromOptions(files, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: delegate },
+          runningMode: 'VIDEO', numPoses: 1
+        });
+      }
+      return make('GPU').then(function (lm) { return { lm: lm, mode: 'GPU' }; }, function () {
+        return make('CPU').then(function (lm) { return { lm: lm, mode: 'CPU' }; });
+      });
+    }).then(function (r) {
+      landmarker = r.lm;
+      var loadSec = ((Date.now() - t0) / 1000).toFixed(1);
+      setCheck('pose', '동작 인식', 'wait', r.mode + ' 모드 · 준비 ' + loadSec + '초 · 10초 동안 속도 측정 중…');
+      startLoop(r.mode, loadSec);
+    }).catch(function (e) {
+      setCheck('pose', '동작 인식', 'fail', '모델 준비 실패: ' + (e && e.message));
+      $('btn-pose').disabled = false;
+    });
+  };
+
+  $('btn-pose').onclick = function () {
+    $('btn-pose').disabled = true;
+    if (landmarker) return;
+    setCheck('pose', '동작 인식', 'wait', '인식 프로그램 불러오는 중…');
+    var s = document.createElement('script');
+    s.type = 'module';
+    s.textContent = "import('" + MP_BASE + "/vision_bundle.mjs').then(function(m){ window.__mpLoaded(null, m); }).catch(function(e){ window.__mpLoaded(e); });";
+    document.body.appendChild(s);
+  };
+
+  function startLoop(mode, loadSec) {
+    var ctx = canvas.getContext('2d');
+    var lastTime = -1, frames = 0, seen = 0, winStart = performance.now(), testStart = performance.now();
+    var fpsSamples = [], done = false;
+    running = true;
+    function tick() {
+      if (!running) return;
+      var now = performance.now();
+      if (video.readyState >= 2 && video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        var res = null;
+        try { res = landmarker.detectForVideo(video, now); } catch (e) {}
+        frames++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        var pts = res && res.landmarks && res.landmarks[0];
+        if (pts) {
+          seen++;
+          ctx.lineWidth = 6; ctx.strokeStyle = '#38d27a'; ctx.fillStyle = '#ffd43b';
+          for (var i = 0; i < LINKS.length; i++) {
+            var a = pts[LINKS[i][0]], b = pts[LINKS[i][1]];
+            ctx.beginPath(); ctx.moveTo(a.x * canvas.width, a.y * canvas.height); ctx.lineTo(b.x * canvas.width, b.y * canvas.height); ctx.stroke();
+          }
+          for (var j = 11; j < 29; j++) {
+            ctx.beginPath(); ctx.arc(pts[j].x * canvas.width, pts[j].y * canvas.height, 7, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      if (now - winStart >= 1000) {
+        var fps = frames * 1000 / (now - winStart);
+        fpsSamples.push(fps);
+        $('live').textContent = '초당 ' + fps.toFixed(1) + '프레임 · ' + (seen > 0 ? '사람 인식됨 🙆' : '사람이 안 보여요 — 카메라 앞에 서 주세요');
+        frames = 0; seen = 0; winStart = now;
+      }
+      if (!done && now - testStart >= 10000) {
+        done = true;
+        var sum = 0; for (var k = 0; k < fpsSamples.length; k++) sum += fpsSamples[k];
+        var avg = fpsSamples.length ? sum / fpsSamples.length : 0;
+        var status = avg >= 15 ? 'ok' : avg >= 8 ? 'warn' : 'fail';
+        var note = status === 'ok' ? '충분히 빠름' : status === 'warn' ? '느림 — 동작이 단순한 게임만 추천' : '너무 느림 — 대비책 필요';
+        setCheck('pose', '동작 인식', status, mode + ' 모드 · 평균 초당 ' + avg.toFixed(1) + '프레임 · 준비 ' + loadSec + '초 · ' + note);
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  updateSummary();
+})();
+</script>
+</body>
+</html>
