@@ -66,19 +66,31 @@
   const cv = $('c'), ctx = cv.getContext('2d'), video = $('v');
   const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 
-  // 판정에 쓰는 관절 12개 (화면은 거울처럼 보이므로 사람의 왼쪽 = 화면 왼쪽)
-  const J = { ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
-  const JUDGE = ['ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
+  // 판정에 쓰는 지점 15개: 관절 12개 + 머리(코, 양쪽 귀). 화면은 거울처럼 보이므로 사람의 왼쪽 = 화면 왼쪽
+  const J = { nose: 0, lear: 7, rear: 8, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
+  const JUDGE = ['nose', 'lear', 'rear', 'ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
   const LINKS = [['ls','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh'],['lh','lk'],['lk','la'],['rh','rk'],['rk','ra']];
 
-  // 벽 자세: 팔 방향(화면 좌표, 아래가 +y)
+  // 벽 자세 (화면 좌표, 아래가 +y, l = 화면 왼쪽)
+  // arms: [위팔 방향, 아래팔 방향], legs: [허벅지 방향, 정강이 방향] (없으면 서 있는 자세 그대로)
+  // lean: 몸통 기울기(도, + = 화면 오른쪽), drop: 골반이 내려가는 정도(몸통 길이 배)
   const norm = (x, y) => { const l = Math.hypot(x, y); return [x / l, y / l]; };
+  const T_L = norm(-1, 0), T_R = norm(1, 0);
   const WALLS = [
-    { name: '만세!', color: '#ff5d73', l: norm(-0.55, -0.83), r: norm(0.55, -0.83) },
-    { name: '양팔 벌리기', color: '#4cc9f0', l: norm(-1, 0), r: norm(1, 0) },
-    { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', l: norm(-0.12, -0.99), r: norm(1, 0) }
+    { name: '만세!', color: '#ff5d73', ms: 4500,
+      la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] },
+    { name: '양팔 벌리기', color: '#4cc9f0', ms: 4000, la: [T_L, T_L], ra: [T_R, T_R] },
+    { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', ms: 3500,
+      la: [norm(-0.12, -0.99), norm(-0.12, -0.99)], ra: [T_R, T_R] },
+    { name: '몸을 옆으로 기울이기', color: '#f4a261', ms: 3200, lean: 22,
+      la: [norm(0.25, -0.97), norm(0.6, -0.8)], ra: [norm(0.35, 0.94), norm(0.3, 0.95)] },
+    { name: '기마 자세 (쭈그려 앉고 양팔 벌리기)', color: '#2ec4b6', ms: 2800, drop: 0.55,
+      la: [T_L, T_L], ra: [T_R, T_R],
+      ll: [norm(-0.75, 0.66), norm(0.68, 0.73)], rl: [norm(0.75, 0.66), norm(-0.68, 0.73)] },
+    { name: '한쪽 다리 옆으로 들기', color: '#e76fae', ms: 2500, lean: -8, noPreview: true,
+      la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] }
   ];
-  const APPROACH = 5000, JUDGE_MS = 500, RESULT_MS = 2800, READY_MS = 2500;
+  const JUDGE_MS = 500, RESULT_MS = 2800, READY_MS = 2500;
 
   let tol = 0.34, landmarker = null, lm = null, R = { x: 0, y: 0, w: 1, h: 1, s: 1 };
   let state = 'intro', t0 = 0, wallIdx = 0, calib = null, calibStart = 0, calibBuf = [];
@@ -114,7 +126,6 @@
     if (!lm) return null;
     const o = {};
     for (const k in J) { const p = lm[J[k]]; o[k] = { x: vx(p), y: vy(p), v: p.visibility ?? 1 }; }
-    o.nose = { x: vx(lm[0]), y: vy(lm[0]), v: lm[0].visibility ?? 1 };
     return o;
   }
 
@@ -169,23 +180,36 @@
 
   function buildCalib(buf) {
     const avg = k => { let x = 0, y = 0; for (const f of buf) { x += f[k].x; y += f[k].y; } return { x: x / buf.length, y: y / buf.length }; };
-    const A = {}; for (const k of [...Object.keys(J), 'nose']) A[k] = avg(k);
-    const C = mid(A.lh, A.rh), T = dist(mid(A.ls, A.rs), C);
-    const rel = p => [(p.x - C.x) / T, (p.y - C.y) / T];
-    const body = {}; for (const k of ['ls', 'rs', 'lh', 'rh', 'lk', 'rk', 'la', 'ra', 'nose']) body[k] = rel(A[k]);
-    const ua = (dist(A.ls, A.le) + dist(A.rs, A.re)) / 2 / T, fa = (dist(A.le, A.lw) + dist(A.re, A.rw)) / 2 / T;
-    return { C, T, body, ua, fa };
+    const A = {}; for (const k of Object.keys(J)) A[k] = avg(k);
+    const C = mid(A.lh, A.rh), S = mid(A.ls, A.rs), T = dist(S, C);
+    const d2 = (a, b) => norm(b.x - a.x, b.y - a.y);
+    const ears = mid(A.lear, A.rear);
+    return {
+      C, T,
+      sw: dist(A.ls, A.rs) / 2 / T, hw: dist(A.lh, A.rh) / 2 / T,
+      nk: dist(S, A.nose) / T, eo: dist(A.lear, A.rear) / 2 / T, eu: (A.nose.y - ears.y) / T,
+      ua: (dist(A.ls, A.le) + dist(A.rs, A.re)) / 2 / T, fa: (dist(A.le, A.lw) + dist(A.re, A.rw)) / 2 / T,
+      th: (dist(A.lh, A.lk) + dist(A.rh, A.rk)) / 2 / T, sh: (dist(A.lk, A.la) + dist(A.rk, A.ra)) / 2 / T,
+      ll: [d2(A.lh, A.lk), d2(A.lk, A.la)], rl: [d2(A.rh, A.rk), d2(A.rk, A.ra)]
+    };
   }
 
-  // 벽 자세의 목표 관절 위치(영상 좌표)
+  // 벽 자세의 목표 위치(영상 좌표): 몸 크기 맞추기에서 잰 길이로 뼈대를 다시 만든다
   function targetPose(w) {
-    const { C, T, body, ua, fa } = calib, P = {};
-    for (const k in body) P[k] = { x: C.x + body[k][0] * T, y: C.y + body[k][1] * T };
-    const arm = (s, e, wr, d) => {
-      P[e] = { x: P[s].x + d[0] * ua * T, y: P[s].y + d[1] * ua * T };
-      P[wr] = { x: P[e].x + d[0] * fa * T, y: P[e].y + d[1] * fa * T };
-    };
-    arm('ls', 'le', 'lw', w.l); arm('rs', 're', 'rw', w.r);
+    const c = calib, T = c.T, P = {};
+    const a = (w.lean || 0) * Math.PI / 180;
+    const u = [Math.sin(a), -Math.cos(a)], p = [Math.cos(a), Math.sin(a)];
+    const add = (o, d, len) => ({ x: o.x + d[0] * len * T, y: o.y + d[1] * len * T });
+    const H = { x: c.C.x, y: c.C.y + (w.drop || 0) * T };
+    const S = add(H, u, 1);
+    P.ls = add(S, p, -c.sw); P.rs = add(S, p, c.sw);
+    P.lh = add(H, p, -c.hw); P.rh = add(H, p, c.hw);
+    P.nose = add(S, u, c.nk);
+    const eb = add(P.nose, u, c.eu);
+    P.lear = add(eb, p, -c.eo); P.rear = add(eb, p, c.eo);
+    const limb = (o, m, e, dirs, l1, l2) => { P[m] = add(P[o], dirs[0], l1); P[e] = add(P[m], dirs[1], l2); };
+    limb('ls', 'le', 'lw', w.la, c.ua, c.fa); limb('rs', 're', 'rw', w.ra, c.ua, c.fa);
+    limb('lh', 'lk', 'la', w.ll || c.ll, c.th, c.sh); limb('rh', 'rk', 'ra', w.rl || c.rl, c.th, c.sh);
     return P;
   }
 
@@ -275,11 +299,11 @@
     }
 
     if (state === 'wall') {
-      const w = WALLS[wallIdx], P = w.P, el = now - t0;
+      const w = WALLS[wallIdx], P = w.P, el = now - t0, APPROACH = w.ms;
       const k = Math.min(1, 0.22 + 0.78 * Math.pow(Math.min(1, el / APPROACH), 1.6));
       drawWall(w, P, k);
-      setText((wallIdx + 1) + '번째 벽 · ' + w.name, '구멍 모양에 몸을 맞추세요', el < APPROACH && APPROACH - el < 3000 ? Math.ceil((APPROACH - el) / 1000) : '');
-      if (el >= APPROACH - 1200 && j) { colors = {}; for (const kk of JUDGE) colors[kk] = j[kk].v >= 0.3 && inHole(j[kk]); }
+      setText((wallIdx + 1) + '/' + WALLS.length + ' · ' + w.name, w.noPreview ? '마지막 벽! 이번엔 미리보기가 없어요' : '구멍 모양에 몸을 맞추세요', el < APPROACH && APPROACH - el < 3000 ? Math.ceil((APPROACH - el) / 1000) : '');
+      if (!w.noPreview && el >= APPROACH - 1200 && j) { colors = {}; for (const kk of JUDGE) colors[kk] = j[kk].v >= 0.3 && inHole(j[kk]); }
       if (el >= APPROACH && j) {
         judgeFrames++;
         for (const kk of JUDGE) if (j[kk].v >= 0.3 && inHole(j[kk])) judgeHits[kk]++;
@@ -297,7 +321,7 @@
       const w = WALLS[wallIdx];
       drawWall(w, w.P, 1);
       colors = lastJoints.pass;
-      setText(lastScore >= 80 ? '통과!' : lastScore >= 50 ? '아깝다!' : '쾅!', '관절 12개 중 ' + lastJoints.n + '개 통과', lastScore + '점');
+      setText(lastScore >= 80 ? '통과!' : lastScore >= 50 ? '아깝다!' : '쾅!', '15개 지점 중 ' + lastJoints.n + '개 통과 (머리·관절)', lastScore + '점');
       if (now - t0 >= RESULT_MS) {
         wallIdx++;
         if (wallIdx < WALLS.length) beginWall(now); else finish();
@@ -325,7 +349,7 @@
     for (const s of scores) {
       const tr = document.createElement('tr');
       const a = document.createElement('td'); a.textContent = s.name;
-      const b = document.createElement('td'); b.textContent = '관절 ' + s.n + '/12';
+      const b = document.createElement('td'); b.textContent = s.n + '/15 지점';
       const c = document.createElement('td'); c.className = 'n'; c.textContent = s.score + '점';
       tr.append(a, b, c); tb.append(tr);
     }
