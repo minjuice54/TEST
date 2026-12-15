@@ -3,385 +3,335 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>전자칠판 점검</title>
+<title>벽 통과하기 시험판</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f4f5f7; color: #1d2433; }
-  header { background: #1d2433; color: #fff; padding: 20px 32px; }
-  header h1 { margin: 0; font-size: 30px; }
-  header p { margin: 6px 0 0; font-size: 17px; color: #c9cfdb; }
-  main { padding: 24px 32px 48px; max-width: 1400px; margin: 0 auto; }
-  .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-  .big { flex: 1 1 320px; background: #fff; border-radius: 14px; padding: 20px 24px; border: 3px solid #d7dbe3; }
-  .big h2 { margin: 0 0 6px; font-size: 20px; color: #5b6475; font-weight: 600; }
-  .big .v { font-size: 30px; font-weight: 700; }
-  .big.ok { border-color: #2e9e5b; } .big.ok .v { color: #2e9e5b; }
-  .big.warn { border-color: #d99a1c; } .big.warn .v { color: #b47d0e; }
-  .big.fail { border-color: #d64545; } .big.fail .v { color: #d64545; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-  .card { background: #fff; border-radius: 12px; padding: 16px 18px; border-left: 8px solid #c3c8d2; }
-  .card .t { font-size: 18px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .card .s { font-size: 22px; }
-  .card .d { margin-top: 6px; font-size: 15px; color: #4a5263; word-break: break-all; line-height: 1.45; }
-  .card.ok { border-left-color: #2e9e5b; } .card.warn { border-left-color: #d99a1c; } .card.fail { border-left-color: #d64545; } .card.skip { border-left-color: #9aa1ae; }
-  section { margin-top: 28px; }
-  section h3 { font-size: 22px; margin: 0 0 12px; }
-  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  button { font-size: 20px; font-weight: 700; padding: 14px 26px; border-radius: 10px; border: 0; background: #2f5bd3; color: #fff; cursor: pointer; }
-  button:disabled { background: #a8b3cc; cursor: default; }
-  input[type=text] { font-size: 17px; padding: 12px 14px; border-radius: 8px; border: 2px solid #c3c8d2; flex: 1 1 420px; min-width: 260px; }
-  .stage { position: relative; display: inline-block; margin-top: 14px; background: #000; border-radius: 12px; overflow: hidden; max-width: 100%; }
-  .stage video, .stage canvas { display: block; max-width: 100%; transform: scaleX(-1); }
-  .stage canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .live { font-size: 20px; font-weight: 700; margin-top: 10px; }
-  textarea { width: 100%; height: 190px; font-size: 15px; font-family: monospace; padding: 12px; border-radius: 10px; border: 2px solid #c3c8d2; margin-top: 10px; }
-  .hint { font-size: 16px; color: #5b6475; margin: 6px 0 0; }
+  html, body { margin: 0; height: 100%; background: #0d1020; color: #fff; overflow: hidden;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #v { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center;
+    background: rgba(13,16,32,.88); border-radius: 24px; padding: 40px 56px; max-width: 90vw; }
+  .panel h1 { margin: 0 0 12px; font-size: 52px; }
+  .panel p { margin: 8px 0; font-size: 24px; color: #cdd3ea; line-height: 1.5; }
+  button { font: inherit; font-size: 28px; font-weight: 700; padding: 18px 44px; margin: 18px 8px 0; border: 0; border-radius: 14px;
+    background: #ffcc33; color: #1a1400; cursor: pointer; }
+  button.sub { background: #39406a; color: #fff; font-size: 22px; padding: 14px 28px; }
+  button.sel { outline: 4px solid #ffcc33; }
+  #top { position: fixed; top: 20px; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 800;
+    text-shadow: 0 3px 12px rgba(0,0,0,.7); pointer-events: none; }
+  #sub { position: fixed; top: 82px; left: 0; right: 0; text-align: center; font-size: 26px; color: #dfe4f7;
+    text-shadow: 0 2px 8px rgba(0,0,0,.8); pointer-events: none; }
+  #big { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 140px;
+    font-weight: 900; text-shadow: 0 6px 24px rgba(0,0,0,.8); pointer-events: none; }
+  #fps { position: fixed; right: 14px; bottom: 10px; font-size: 14px; color: #8a91b0; }
+  .hide { display: none !important; }
+  table { margin: 18px auto 0; border-collapse: collapse; font-size: 24px; }
+  td { padding: 8px 18px; border-bottom: 1px solid #39406a; text-align: left; }
+  td.n { text-align: right; font-weight: 800; color: #ffcc33; }
 </style>
 </head>
 <body>
-<header>
-  <h1>데블스플랜 행사 · 전자칠판 점검</h1>
-  <p>이 화면이 열리면 기본 검사가 자동으로 진행돼요. 아래 카메라·동작 인식 검사 버튼도 눌러 주세요. 끝나면 화면 전체를 사진으로 찍어 보내 주세요.</p>
-</header>
-<main>
-  <div class="summary">
-    <div class="big" id="sum-game"><h2>일반 게임 (수리·인지·관찰·언어·추리)</h2><div class="v">검사 중…</div></div>
-    <div class="big" id="sum-body"><h2>신체영역 (카메라 동작 인식)</h2><div class="v">아래 버튼으로 검사</div></div>
+<video id="v" playsinline muted autoplay></video>
+<canvas id="c"></canvas>
+<div id="top"></div>
+<div id="sub"></div>
+<div id="big"></div>
+<div id="fps"></div>
+
+<div class="panel" id="intro">
+  <h1>벽 통과하기 · 시험판</h1>
+  <p>전자칠판에서 2.5~3.5m 떨어져서, 머리부터 발끝까지 화면에 보이게 서 주세요.</p>
+  <p>구멍 크기</p>
+  <div>
+    <button class="sub" data-tol="0.42">넉넉하게</button>
+    <button class="sub sel" data-tol="0.34">보통</button>
+    <button class="sub" data-tol="0.27">빡빡하게</button>
   </div>
+  <button id="start">카메라 켜고 시작</button>
+</div>
 
-  <div class="grid" id="grid"></div>
+<div class="panel hide" id="done">
+  <h1 id="doneTitle">결과</h1>
+  <table id="doneTable"></table>
+  <button id="again">다시 하기</button>
+  <button class="sub" id="recal">몸 크기 다시 맞추기</button>
+</div>
 
-  <section>
-    <h3>실시간 연결 검사 (Firebase)</h3>
-    <div class="row">
-      <input type="text" id="dburl" placeholder="Firebase DB 주소 (예: https://○○○.firebasedatabase.app) — 없으면 비워 두세요">
-      <button id="btn-db">연결 검사</button>
-    </div>
-    <p class="hint">기존에 쓰던 Firebase 주소를 넣으면 실제 연결까지 확인해요. 비워 두면 이 항목만 건너뛰어요.</p>
-  </section>
+<script type="module">
+{
+  const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  const $ = id => document.getElementById(id);
+  const cv = $('c'), ctx = cv.getContext('2d'), video = $('v');
+  const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 
-  <section>
-    <h3>카메라 · 동작 인식 검사</h3>
-    <div class="row">
-      <button id="btn-cam">① 카메라 켜기</button>
-      <button id="btn-pose" disabled>② 동작 인식 시작</button>
-    </div>
-    <p class="hint">카메라 권한 창이 뜨면 '허용'을 눌러 주세요. 동작 인식은 카메라 앞 2~3m에 한 사람이 서서 팔을 움직여 보세요.</p>
-    <div class="stage" id="stage" style="display:none">
-      <video id="video" playsinline muted autoplay></video>
-      <canvas id="overlay"></canvas>
-    </div>
-    <div class="live" id="live"></div>
-  </section>
+  // 판정에 쓰는 관절 12개 (화면은 거울처럼 보이므로 사람의 왼쪽 = 화면 왼쪽)
+  const J = { ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
+  const JUDGE = ['ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
+  const LINKS = [['ls','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh'],['lh','lk'],['lk','la'],['rh','rk'],['rk','ra']];
 
-  <section>
-    <h3>결과 요약</h3>
-    <p class="hint">사진 대신 이 글을 복사해서 보내 주셔도 돼요.</p>
-    <textarea id="report" readonly></textarea>
-  </section>
-</main>
+  // 벽 자세: 팔 방향(화면 좌표, 아래가 +y)
+  const norm = (x, y) => { const l = Math.hypot(x, y); return [x / l, y / l]; };
+  const WALLS = [
+    { name: '만세!', color: '#ff5d73', l: norm(-0.55, -0.83), r: norm(0.55, -0.83) },
+    { name: '양팔 벌리기', color: '#4cc9f0', l: norm(-1, 0), r: norm(1, 0) },
+    { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', l: norm(-0.12, -0.99), r: norm(1, 0) }
+  ];
+  const APPROACH = 5000, JUDGE_MS = 500, RESULT_MS = 2800, READY_MS = 2500;
 
-<script>
-(function () {
-  var MP_VER = '0.10.14';
-  var MP_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@' + MP_VER;
-  var MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  let tol = 0.34, landmarker = null, lm = null, R = { x: 0, y: 0, w: 1, h: 1, s: 1 };
+  let state = 'intro', t0 = 0, wallIdx = 0, calib = null, calibStart = 0, calibBuf = [];
+  let judgeHits = null, judgeFrames = 0, lastScore = 0, lastJoints = null, scores = [];
+  let mask = null, maskScale = 0.25;
+  let fpsN = 0, fpsT = performance.now();
 
-  var results = {};
-  var order = [];
-  var ICON = { ok: '✅', warn: '⚠️', fail: '❌', skip: '➖', wait: '⏳', info: 'ℹ️' };
-
-  function $(id) { return document.getElementById(id); }
-
-  function setCheck(key, title, status, detail) {
-    if (!results[key]) {
-      order.push(key);
-      var el = document.createElement('div');
-      el.id = 'c-' + key;
-      el.className = 'card';
-      el.innerHTML = '<div class="t"><span></span><span class="s"></span></div><div class="d"></div>';
-      $('grid').appendChild(el);
-    }
-    results[key] = { title: title, status: status, detail: detail || '' };
-    var card = $('c-' + key);
-    card.className = 'card ' + (status === 'info' || status === 'wait' ? '' : status);
-    card.querySelector('.t span').textContent = title;
-    card.querySelector('.s').textContent = ICON[status] || '';
-    card.querySelector('.d').textContent = detail || '';
-    updateSummary();
-  }
-
-  function st(key) { return results[key] ? results[key].status : 'wait'; }
-
-  function setBig(id, cls, text) {
-    var el = $(id);
-    el.className = 'big ' + cls;
-    el.querySelector('.v').textContent = text;
-  }
-
-  function updateSummary() {
-    var core = ['https', 'es6', 'cdn', 'websocket'];
-    var anyFail = false, anyWait = false, anyWarn = false;
-    for (var i = 0; i < core.length; i++) {
-      var s = st(core[i]);
-      if (s === 'fail') anyFail = true;
-      else if (s === 'wait') anyWait = true;
-      else if (s === 'warn') anyWarn = true;
-    }
-    var db = st('firebase');
-    if (db === 'fail') anyFail = true;
-    if (anyFail) setBig('sum-game', 'fail', '❌ 문제 있음 — 아래 빨간 항목 확인');
-    else if (anyWait) setBig('sum-game', '', '검사 중…');
-    else if (anyWarn) setBig('sum-game', 'warn', '⚠️ 대부분 가능 — 노란 항목 확인');
-    else setBig('sum-game', 'ok', db === 'ok' ? '✅ 가능 (실시간 연결까지 확인)' : '✅ 가능');
-
-    var cam = st('camera'), pose = st('pose');
-    if (cam === 'fail') setBig('sum-body', 'fail', '❌ 카메라 사용 불가 → 대비책 필요');
-    else if (pose === 'fail') setBig('sum-body', 'fail', '❌ 동작 인식 불가 → 대비책 필요');
-    else if (pose === 'ok') setBig('sum-body', 'ok', '✅ 가능');
-    else if (pose === 'warn') setBig('sum-body', 'warn', '⚠️ 느리지만 가능 — 단순한 게임으로');
-    else if (cam === 'ok') setBig('sum-body', '', '카메라 OK · 동작 인식 검사 필요');
-    updateReport();
-  }
-
-  function updateReport() {
-    var lines = ['[전자칠판 점검 결과] ' + new Date().toLocaleString()];
-    lines.push('일반 게임: ' + $('sum-game').querySelector('.v').textContent);
-    lines.push('신체영역: ' + $('sum-body').querySelector('.v').textContent);
-    lines.push('');
-    for (var i = 0; i < order.length; i++) {
-      var r = results[order[i]];
-      lines.push((ICON[r.status] || '') + ' ' + r.title + ' — ' + r.detail);
-    }
-    $('report').value = lines.join('\n');
-  }
-
-  function xhrGet(url, timeoutMs, done) {
-    var finished = false;
-    try {
-      var x = new XMLHttpRequest();
-      x.open('GET', url, true);
-      x.timeout = timeoutMs;
-      x.onreadystatechange = function () {
-        if (x.readyState === 4 && !finished) { finished = true; done(x.status); }
-      };
-      x.ontimeout = function () { if (!finished) { finished = true; done(-1); } };
-      x.send();
-    } catch (e) { if (!finished) { finished = true; done(0); } }
-  }
-
-  // 1. 브라우저 정보
-  var ua = navigator.userAgent;
-  var name = '알 수 없음';
-  var m;
-  if ((m = ua.match(/Whale\/([\d.]+)/))) name = '네이버 웨일 ' + m[1];
-  else if ((m = ua.match(/SamsungBrowser\/([\d.]+)/))) name = '삼성 인터넷 ' + m[1];
-  else if ((m = ua.match(/Edg(e|A|iOS)?\/([\d.]+)/))) name = '엣지 ' + m[2];
-  else if ((m = ua.match(/Firefox\/([\d.]+)/))) name = '파이어폭스 ' + m[1];
-  else if ((m = ua.match(/Chrome\/([\d.]+)/))) name = (/; wv\)/.test(ua) ? '안드로이드 기본 브라우저(크롬 기반) ' : '크롬 계열 ') + m[1];
-  else if ((m = ua.match(/Version\/([\d.]+).*Safari/))) name = '사파리 ' + m[1];
-  else if (/Trident|MSIE/.test(ua)) name = '인터넷 익스플로러';
-  var os = /Android/.test(ua) ? '안드로이드' : /Windows/.test(ua) ? '윈도우' : /CrOS/.test(ua) ? '크롬OS' : /Mac/.test(ua) ? '맥' : /Linux/.test(ua) ? '리눅스' : '알 수 없음';
-  setCheck('browser', '브라우저', 'info', name + ' · ' + os + ' · ' + ua);
-
-  // 2. 화면 크기
-  var w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
-  setCheck('screen', '화면 크기', w >= 1280 ? 'ok' : 'warn',
-    '창 ' + w + '×' + h + ' · 화면 ' + screen.width + '×' + screen.height + ' · 배율 ' + dpr + (w >= 1280 ? '' : ' (가로가 좁아요. 전체 화면으로 다시 확인)'));
-
-  // 3. HTTPS
-  var secure = window.isSecureContext || location.protocol === 'https:' || location.hostname === 'localhost';
-  setCheck('https', '보안 연결(HTTPS)', secure ? 'ok' : 'fail',
-    secure ? location.protocol + ' — 카메라 사용 조건 충족' : 'https 주소로 열어야 카메라를 쓸 수 있어요');
-
-  // 4. 최신 자바스크립트
-  var es6 = false;
-  try { es6 = new Function('let a = () => 1; class B {}; const c = `x${a()}`; return c === "x1";')(); } catch (e) { es6 = false; }
-  var hasPromise = typeof Promise !== 'undefined';
-  setCheck('es6', '최신 자바스크립트', es6 && hasPromise ? 'ok' : 'fail',
-    es6 && hasPromise ? '지원함' : '오래된 브라우저라 게임 화면이 안 돌아갈 수 있어요');
-
-  // 5. 모듈 스크립트
-  var modules = 'noModule' in document.createElement('script');
-  setCheck('module', '모듈 스크립트', modules ? 'ok' : 'warn', modules ? '지원함' : '미지원 — 동작 인식 불가, 일반 게임은 별도 방식으로 가능');
-
-  // 6. WebAssembly
-  var wasm = typeof WebAssembly === 'object';
-  setCheck('wasm', 'WebAssembly', wasm ? 'ok' : 'warn', wasm ? '지원함 (동작 인식에 필요)' : '미지원 — 동작 인식 불가');
-
-  // 7. WebGL
-  (function () {
-    var c = document.createElement('canvas');
-    var gl = null, ver = '';
-    try { gl = c.getContext('webgl2'); ver = 'WebGL2'; } catch (e) {}
-    if (!gl) { try { gl = c.getContext('webgl') || c.getContext('experimental-webgl'); ver = 'WebGL1'; } catch (e2) {} }
-    if (!gl) { setCheck('webgl', '그래픽 가속(WebGL)', 'warn', '미지원 — 동작 인식이 느릴 수 있어요'); return; }
-    var renderer = '';
-    try {
-      var ext = gl.getExtension('WEBGL_debug_renderer_info');
-      renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    } catch (e3) {}
-    setCheck('webgl', '그래픽 가속(WebGL)', 'ok', ver + (renderer ? ' · ' + renderer : ''));
-  })();
-
-  // 8. 외부 파일(CDN) 접속
-  setCheck('cdn', '외부 파일 서버 접속', 'wait', '확인 중…');
-  xhrGet(MP_BASE + '/package.json', 8000, function (status) {
-    if (status >= 200 && status < 400) setCheck('cdn', '외부 파일 서버 접속', 'ok', 'cdn.jsdelivr.net 접속됨');
-    else setCheck('cdn', '외부 파일 서버 접속', 'fail', '접속 안 됨(' + status + ') — 학교망에서 막혔을 수 있어요');
-  });
-  setCheck('model', '동작 인식 모델 서버', 'wait', '확인 중…');
-  xhrGet('https://storage.googleapis.com/mediapipe-models/', 8000, function (status) {
-    if (status > 0) setCheck('model', '동작 인식 모델 서버', 'ok', 'storage.googleapis.com 접속됨');
-    else setCheck('model', '동작 인식 모델 서버', 'warn', '응답 없음(' + status + ') — 동작 인식 시작 때 다시 확인돼요');
+  // 선택 버튼
+  document.querySelectorAll('[data-tol]').forEach(b => b.onclick = () => {
+    tol = +b.dataset.tol;
+    document.querySelectorAll('[data-tol]').forEach(x => x.classList.toggle('sel', x === b));
   });
 
-  // 9. WebSocket
-  var ws = typeof WebSocket !== 'undefined';
-  setCheck('websocket', '실시간 통신(WebSocket)', ws ? 'ok' : 'fail', ws ? '지원함' : '미지원 — 실시간 화면 전환이 안 될 수 있어요');
-
-  // 10. 전체 화면, 터치
-  var fs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-  setCheck('fullscreen', '전체 화면', fs ? 'ok' : 'warn', fs ? '지원함' : '미지원 — 브라우저 메뉴로 전체 화면 사용');
-  var touch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-  setCheck('touch', '터치', touch ? 'ok' : 'info', touch ? '터치 지원 (최대 ' + (navigator.maxTouchPoints || '?') + '점)' : '터치 신호 없음');
-
-  // 11. Firebase
-  setCheck('firebase', 'Firebase 실시간 DB', 'skip', 'DB 주소를 넣고 연결 검사를 누르면 확인해요');
-  try { var saved = localStorage.getItem('boardcheck.db'); if (saved) $('dburl').value = saved; } catch (e) {}
-  $('btn-db').onclick = function () {
-    var url = ($('dburl').value || '').replace(/\s+/g, '').replace(/\/+$/, '');
-    if (!url) { setCheck('firebase', 'Firebase 실시간 DB', 'skip', '주소 없음 — 건너뜀'); return; }
-    if (!/^https:\/\//.test(url)) url = 'https://' + url;
-    try { localStorage.setItem('boardcheck.db', url); } catch (e) {}
-    setCheck('firebase', 'Firebase 실시간 DB', 'wait', '연결 중…');
-    xhrGet(url + '/.json?shallow=true', 8000, function (status) {
-      if (status === 200 || status === 401 || status === 403) setCheck('firebase', 'Firebase 실시간 DB', 'ok', '서버 응답 ' + status + ' — 연결됨');
-      else setCheck('firebase', 'Firebase 실시간 DB', 'fail', '응답 ' + status + ' — 주소를 확인하거나 학교망 차단 여부 확인');
-    });
-  };
-
-  // 12. 카메라
-  var video = $('video'), canvas = $('overlay'), stream = null;
-  setCheck('camera', '카메라', 'skip', '① 카메라 켜기 버튼으로 검사');
-  setCheck('pose', '동작 인식', 'skip', '② 동작 인식 시작 버튼으로 검사');
-
-  $('btn-cam').onclick = function () {
-    var md = navigator.mediaDevices;
-    if (!md || !md.getUserMedia) {
-      setCheck('camera', '카메라', 'fail', '이 브라우저는 웹에서 카메라를 쓸 수 없어요');
-      return;
-    }
-    setCheck('camera', '카메라', 'wait', '권한 요청 중… 허용을 눌러 주세요');
-    md.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
-      stream = s;
-      video.srcObject = s;
-      $('stage').style.display = 'inline-block';
-      video.onloadedmetadata = function () {
-        try { video.play(); } catch (e) {}
-        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-        var label = '';
-        try { label = s.getVideoTracks()[0].label; } catch (e2) {}
-        setCheck('camera', '카메라', 'ok', video.videoWidth + '×' + video.videoHeight + (label ? ' · ' + label : ''));
-        $('btn-pose').disabled = !modules || !wasm;
-        if (!modules || !wasm) setCheck('pose', '동작 인식', 'fail', '브라우저가 필요한 기능(모듈/WebAssembly)을 지원하지 않아요');
-      };
-    }).catch(function (err) {
-      var msg = err && err.name === 'NotAllowedError' ? '권한이 거부됐어요 (설정에서 카메라 허용 후 다시)' :
-                err && err.name === 'NotFoundError' ? '카메라 장치를 찾지 못했어요' :
-                err && err.name === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요' :
-                '오류: ' + (err && (err.name + ' ' + err.message));
-      setCheck('camera', '카메라', 'fail', msg);
-    });
-  };
-
-  // 13. 동작 인식
-  var landmarker = null, running = false;
-  var LINKS = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
-
-  window.__mpLoaded = function (err, mod) {
-    if (err || !mod) { setCheck('pose', '동작 인식', 'fail', '인식 프로그램을 불러오지 못했어요: ' + (err && err.message)); $('btn-pose').disabled = false; return; }
-    setCheck('pose', '동작 인식', 'wait', '모델 준비 중… (처음엔 10~30초)');
-    var t0 = Date.now();
-    mod.FilesetResolver.forVisionTasks(MP_BASE + '/wasm').then(function (files) {
-      function make(delegate) {
-        return mod.PoseLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: delegate },
-          runningMode: 'VIDEO', numPoses: 1
-        });
-      }
-      return make('GPU').then(function (lm) { return { lm: lm, mode: 'GPU' }; }, function () {
-        return make('CPU').then(function (lm) { return { lm: lm, mode: 'CPU' }; });
-      });
-    }).then(function (r) {
-      landmarker = r.lm;
-      var loadSec = ((Date.now() - t0) / 1000).toFixed(1);
-      setCheck('pose', '동작 인식', 'wait', r.mode + ' 모드 · 준비 ' + loadSec + '초 · 10초 동안 속도 측정 중…');
-      startLoop(r.mode, loadSec);
-    }).catch(function (e) {
-      setCheck('pose', '동작 인식', 'fail', '모델 준비 실패: ' + (e && e.message));
-      $('btn-pose').disabled = false;
-    });
-  };
-
-  $('btn-pose').onclick = function () {
-    $('btn-pose').disabled = true;
-    if (landmarker) return;
-    setCheck('pose', '동작 인식', 'wait', '인식 프로그램 불러오는 중…');
-    var s = document.createElement('script');
-    s.type = 'module';
-    s.textContent = "import('" + MP_BASE + "/vision_bundle.mjs').then(function(m){ window.__mpLoaded(null, m); }).catch(function(e){ window.__mpLoaded(e); });";
-    document.body.appendChild(s);
-  };
-
-  function startLoop(mode, loadSec) {
-    var ctx = canvas.getContext('2d');
-    var lastTime = -1, frames = 0, seen = 0, winStart = performance.now(), testStart = performance.now();
-    var fpsSamples = [], done = false;
-    running = true;
-    function tick() {
-      if (!running) return;
-      var now = performance.now();
-      if (video.readyState >= 2 && video.currentTime !== lastTime) {
-        lastTime = video.currentTime;
-        var res = null;
-        try { res = landmarker.detectForVideo(video, now); } catch (e) {}
-        frames++;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        var pts = res && res.landmarks && res.landmarks[0];
-        if (pts) {
-          seen++;
-          ctx.lineWidth = 6; ctx.strokeStyle = '#38d27a'; ctx.fillStyle = '#ffd43b';
-          for (var i = 0; i < LINKS.length; i++) {
-            var a = pts[LINKS[i][0]], b = pts[LINKS[i][1]];
-            ctx.beginPath(); ctx.moveTo(a.x * canvas.width, a.y * canvas.height); ctx.lineTo(b.x * canvas.width, b.y * canvas.height); ctx.stroke();
-          }
-          for (var j = 11; j < 29; j++) {
-            ctx.beginPath(); ctx.arc(pts[j].x * canvas.width, pts[j].y * canvas.height, 7, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-      }
-      if (now - winStart >= 1000) {
-        var fps = frames * 1000 / (now - winStart);
-        fpsSamples.push(fps);
-        $('live').textContent = '초당 ' + fps.toFixed(1) + '프레임 · ' + (seen > 0 ? '사람 인식됨 🙆' : '사람이 안 보여요 — 카메라 앞에 서 주세요');
-        frames = 0; seen = 0; winStart = now;
-      }
-      if (!done && now - testStart >= 10000) {
-        done = true;
-        var sum = 0; for (var k = 0; k < fpsSamples.length; k++) sum += fpsSamples[k];
-        var avg = fpsSamples.length ? sum / fpsSamples.length : 0;
-        var status = avg >= 15 ? 'ok' : avg >= 8 ? 'warn' : 'fail';
-        var note = status === 'ok' ? '충분히 빠름' : status === 'warn' ? '느림 — 동작이 단순한 게임만 추천' : '너무 느림 — 대비책 필요';
-        setCheck('pose', '동작 인식', status, mode + ' 모드 · 평균 초당 ' + avg.toFixed(1) + '프레임 · 준비 ' + loadSec + '초 · ' + note);
-      }
-      requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
+  function setText(top, sub, big) {
+    $('top').textContent = top || ''; $('sub').textContent = sub || ''; $('big').textContent = big || '';
   }
 
-  updateSummary();
-})();
+  function resize() {
+    cv.width = innerWidth; cv.height = innerHeight;
+    wallCv.width = cv.width; wallCv.height = cv.height;
+    const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+    const s = Math.min(cv.width / vw, cv.height / vh);
+    R = { x: (cv.width - vw * s) / 2, y: (cv.height - vh * s) / 2, w: vw * s, h: vh * s, s };
+  }
+  addEventListener('resize', resize);
+
+  // 영상 좌표(거울) → 화면 좌표
+  const vx = p => (1 - p.x) * (video.videoWidth || 1280);
+  const vy = p => p.y * (video.videoHeight || 720);
+  const sx = X => R.x + X * R.s, sy = Y => R.y + Y * R.s;
+
+  function joints() {
+    if (!lm) return null;
+    const o = {};
+    for (const k in J) { const p = lm[J[k]]; o[k] = { x: vx(p), y: vy(p), v: p.visibility ?? 1 }; }
+    o.nose = { x: vx(lm[0]), y: vy(lm[0]), v: lm[0].visibility ?? 1 };
+    return o;
+  }
+
+  // ---------- 시작 ----------
+  $('start').onclick = async () => {
+    $('intro').classList.add('hide');
+    setText('카메라 준비 중…', '권한 창이 뜨면 허용을 눌러 주세요');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      video.srcObject = stream;
+      await new Promise(r => video.onloadedmetadata = r);
+      await video.play();
+      resize();
+      setText('동작 인식 준비 중…', '처음엔 10~30초 걸릴 수 있어요');
+      const { PoseLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
+      const make = d => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
+      try { landmarker = await make('GPU'); } catch (e) { landmarker = await make('CPU'); }
+      startCalib();
+      requestAnimationFrame(loop);
+    } catch (e) {
+      setText('시작하지 못했어요', String(e && e.message || e));
+      $('intro').classList.remove('hide');
+    }
+  };
+  $('again').onclick = () => { $('done').classList.add('hide'); startGame(); };
+  $('recal').onclick = () => { $('done').classList.add('hide'); startCalib(); };
+
+  function startCalib() { state = 'calib'; calibStart = 0; calibBuf = []; calib = null; }
+  function startGame() { state = 'ready'; t0 = performance.now(); wallIdx = 0; scores = []; }
+
+  // ---------- 몸 크기 맞추기 ----------
+  function stepCalib(now, j) {
+    setText('몸 크기 맞추기', '양팔을 옆으로 쭉 펴고 3초 동안 가만히 서 주세요');
+    if (!j) { calibStart = 0; calibBuf = []; $('sub').textContent = '사람이 보이지 않아요. 카메라 앞에 서 주세요'; return; }
+    if (j.la.v < 0.5 || j.ra.v < 0.5) { calibStart = 0; calibBuf = []; $('sub').textContent = '발끝까지 보이게 조금 뒤로 물러나 주세요'; return; }
+    const ms = mid(j.ls, j.rs), mh = mid(j.lh, j.rh), T = dist(ms, mh);
+    const sw = Math.abs(j.rs.x - j.ls.x), ww = Math.abs(j.rw.x - j.lw.x);
+    const level = Math.abs(j.lw.y - j.ls.y) < 0.4 * T && Math.abs(j.rw.y - j.rs.y) < 0.4 * T;
+    if (!(level && ww > 2.4 * sw)) { calibStart = 0; calibBuf = []; return; }
+    if (!calibStart) calibStart = now;
+    calibBuf.push(j);
+    const left = 3 - (now - calibStart) / 1000;
+    $('big').textContent = left > 0 ? Math.ceil(left) : '';
+    if (left <= 0) {
+      calib = buildCalib(calibBuf);
+      startGame();
+    }
+  }
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function buildCalib(buf) {
+    const avg = k => { let x = 0, y = 0; for (const f of buf) { x += f[k].x; y += f[k].y; } return { x: x / buf.length, y: y / buf.length }; };
+    const A = {}; for (const k of [...Object.keys(J), 'nose']) A[k] = avg(k);
+    const C = mid(A.lh, A.rh), T = dist(mid(A.ls, A.rs), C);
+    const rel = p => [(p.x - C.x) / T, (p.y - C.y) / T];
+    const body = {}; for (const k of ['ls', 'rs', 'lh', 'rh', 'lk', 'rk', 'la', 'ra', 'nose']) body[k] = rel(A[k]);
+    const ua = (dist(A.ls, A.le) + dist(A.rs, A.re)) / 2 / T, fa = (dist(A.le, A.lw) + dist(A.re, A.rw)) / 2 / T;
+    return { C, T, body, ua, fa };
+  }
+
+  // 벽 자세의 목표 관절 위치(영상 좌표)
+  function targetPose(w) {
+    const { C, T, body, ua, fa } = calib, P = {};
+    for (const k in body) P[k] = { x: C.x + body[k][0] * T, y: C.y + body[k][1] * T };
+    const arm = (s, e, wr, d) => {
+      P[e] = { x: P[s].x + d[0] * ua * T, y: P[s].y + d[1] * ua * T };
+      P[wr] = { x: P[e].x + d[0] * fa * T, y: P[e].y + d[1] * fa * T };
+    };
+    arm('ls', 'le', 'lw', w.l); arm('rs', 're', 'rw', w.r);
+    return P;
+  }
+
+  // 구멍 모양 그리기 (k = 벽이 다가오는 정도, 1 = 도착)
+  function holePath(c, P, k, toScreen) {
+    const { C, T } = calib;
+    const q = p => toScreen({ x: C.x + (p.x - C.x) * k, y: C.y + (p.y - C.y) * k });
+    const r = tol * T * k * (toScreen === scr ? R.s : maskScale * R.s);
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = r * 2;
+    c.beginPath();
+    for (const [a, b] of LINKS) { const A = q(P[a]), B = q(P[b]); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }
+    const n = q(P.nose), ms = q(mid(P.ls, P.rs)); c.moveTo(ms.x, ms.y); c.lineTo(n.x, n.y);
+    c.stroke();
+    c.beginPath();
+    for (const kk of ['ls', 'rs', 'rh', 'lh']) { const A = q(P[kk]); c.lineTo(A.x, A.y); }
+    c.closePath(); c.fill();
+    c.beginPath(); c.arc(n.x, n.y, r * 1.35, 0, Math.PI * 2); c.fill();
+  }
+  const scr = p => ({ x: sx(p.x), y: sy(p.y) });
+  const mskP = p => ({ x: sx(p.x) * maskScale, y: sy(p.y) * maskScale });
+
+  function buildMask(P) {
+    const m = document.createElement('canvas');
+    m.width = Math.ceil(cv.width * maskScale); m.height = Math.ceil(cv.height * maskScale);
+    const mc = m.getContext('2d'); mc.fillStyle = mc.strokeStyle = '#fff';
+    holePath(mc, P, 1, mskP);
+    return { w: m.width, data: mc.getImageData(0, 0, m.width, m.height).data };
+  }
+  function inHole(p) {
+    const x = Math.round(sx(p.x) * maskScale), y = Math.round(sy(p.y) * maskScale);
+    if (x < 0 || y < 0 || x >= mask.w) return false;
+    const i = (y * mask.w + x) * 4 + 3;
+    return (mask.data[i] || 0) > 0;
+  }
+
+  function drawWall(w, P, k) {
+    const { C } = calib, c = scr(C);
+    wctx.clearRect(0, 0, wallCv.width, wallCv.height);
+    wctx.globalCompositeOperation = 'source-over';
+    wctx.fillStyle = w.color;
+    const x0 = c.x + (0 - c.x) * k, y0 = c.y + (0 - c.y) * k;
+    wctx.fillRect(x0, y0, cv.width * k, cv.height * k);
+    wctx.strokeStyle = 'rgba(0,0,0,.25)'; wctx.lineWidth = 6 * k; wctx.strokeRect(x0, y0, cv.width * k, cv.height * k);
+    wctx.globalCompositeOperation = 'destination-out';
+    wctx.fillStyle = wctx.strokeStyle = '#000';
+    holePath(wctx, P, k, scr);
+    wctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.35 + 0.5 * k; ctx.drawImage(wallCv, 0, 0); ctx.globalAlpha = 1;
+  }
+
+  function drawSkeleton(j, colors) {
+    if (!j) return;
+    ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath();
+    for (const [a, b] of LINKS) { ctx.moveTo(sx(j[a].x), sy(j[a].y)); ctx.lineTo(sx(j[b].x), sy(j[b].y)); }
+    ctx.stroke();
+    for (const k of JUDGE) {
+      ctx.fillStyle = colors ? (colors[k] ? '#38d27a' : '#ff4d4d') : '#ffcc33';
+      ctx.beginPath(); ctx.arc(sx(j[k].x), sy(j[k].y), 12, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // ---------- 메인 루프 ----------
+  let lastVT = -1;
+  function loop(now) {
+    if (video.readyState >= 2 && video.currentTime !== lastVT) {
+      lastVT = video.currentTime;
+      try { const res = landmarker.detectForVideo(video, now); lm = res.landmarks && res.landmarks[0] || null; } catch (e) { lm = null; }
+      fpsN++;
+    }
+    if (now - fpsT > 1000) { $('fps').textContent = '초당 ' + (fpsN * 1000 / (now - fpsT)).toFixed(0) + '프레임'; fpsN = 0; fpsT = now; }
+
+    ctx.fillStyle = '#0d1020'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.globalAlpha = 0.55;
+    ctx.translate(R.x + R.w, R.y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, R.w, R.h);
+    ctx.restore();
+
+    const j = joints();
+    let colors = null;
+
+    if (state === 'calib') stepCalib(now, j);
+
+    if (state === 'ready') {
+      const left = (READY_MS - (now - t0)) / 1000;
+      setText('준비!', '바닥 표시 위치에 서서 벽을 기다리세요', left > 0 ? Math.ceil(left) : '');
+      if (left <= 0) beginWall(now);
+    }
+
+    if (state === 'wall') {
+      const w = WALLS[wallIdx], P = w.P, el = now - t0;
+      const k = Math.min(1, 0.22 + 0.78 * Math.pow(Math.min(1, el / APPROACH), 1.6));
+      drawWall(w, P, k);
+      setText((wallIdx + 1) + '번째 벽 · ' + w.name, '구멍 모양에 몸을 맞추세요', el < APPROACH && APPROACH - el < 3000 ? Math.ceil((APPROACH - el) / 1000) : '');
+      if (el >= APPROACH - 1200 && j) { colors = {}; for (const kk of JUDGE) colors[kk] = j[kk].v >= 0.3 && inHole(j[kk]); }
+      if (el >= APPROACH && j) {
+        judgeFrames++;
+        for (const kk of JUDGE) if (j[kk].v >= 0.3 && inHole(j[kk])) judgeHits[kk]++;
+      }
+      if (el >= APPROACH + JUDGE_MS) {
+        const pass = {}; let n = 0;
+        for (const kk of JUDGE) { pass[kk] = judgeFrames > 0 && judgeHits[kk] / judgeFrames >= 0.5; if (pass[kk]) n++; }
+        lastScore = Math.round(n / JUDGE.length * 100); lastJoints = { pass, n };
+        scores.push({ name: w.name, score: lastScore, n });
+        state = 'result'; t0 = now;
+      }
+    }
+
+    if (state === 'result') {
+      const w = WALLS[wallIdx];
+      drawWall(w, w.P, 1);
+      colors = lastJoints.pass;
+      setText(lastScore >= 80 ? '통과!' : lastScore >= 50 ? '아깝다!' : '쾅!', '관절 12개 중 ' + lastJoints.n + '개 통과', lastScore + '점');
+      if (now - t0 >= RESULT_MS) {
+        wallIdx++;
+        if (wallIdx < WALLS.length) beginWall(now); else finish();
+      }
+    }
+
+    drawSkeleton(j, colors);
+    requestAnimationFrame(loop);
+  }
+
+  function beginWall(now) {
+    const w = WALLS[wallIdx];
+    w.P = targetPose(w);
+    mask = buildMask(w.P);
+    judgeHits = {}; for (const kk of JUDGE) judgeHits[kk] = 0; judgeFrames = 0;
+    state = 'wall'; t0 = now;
+  }
+
+  function finish() {
+    state = 'done';
+    setText('', '', '');
+    const total = Math.round(scores.reduce((a, b) => a + b.score, 0) / scores.length);
+    $('doneTitle').textContent = '평균 ' + total + '점';
+    const tb = $('doneTable'); tb.textContent = '';
+    for (const s of scores) {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = s.name;
+      const b = document.createElement('td'); b.textContent = '관절 ' + s.n + '/12';
+      const c = document.createElement('td'); c.className = 'n'; c.textContent = s.score + '점';
+      tr.append(a, b, c); tb.append(tr);
+    }
+    $('done').classList.remove('hide');
+  }
+}
 </script>
 </body>
 </html>
