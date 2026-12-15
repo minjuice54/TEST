@@ -180,27 +180,27 @@ const inVideo = (p, m = 0) => p.x > m && p.x < VW - m && p.y > m && p.y < VH - m
 
 // ================= 게임 1. 눈송이 바구니 =================
 const Snow = {
-  id: 'snow', name: '눈송이 바구니', color: '#bde0fe', dur: 45, desc: '몸을 좌우로 움직여 눈송이를 받아요. 폭탄은 피하기!',
-  start() { this.items = []; this.next = 0; this.bx = calib.C.x; },
+  id: 'snow', name: '눈송이 바구니', color: '#bde0fe', dur: 45, desc: '두 손으로 바구니를 들고 위아래·좌우로 움직여 눈송이를 받아요. 폭탄은 피하기!',
+  start() { this.items = []; this.next = 0; this.bx = calib.C.x; this.by = calib.C.y; },
   update(now, t, p, j) {
     const T = calib.T;
-    if (j) this.bx = mid(j.ls, j.rs).x;
-    this.bw = T * lerp(1.7, 1.05, p); this.by = calib.C.y;
+    // 바구니는 두 손 사이에: 손을 들면 올라가고, 내리면 내려간다
+    if (j && j.lw.v > 0.3 && j.rw.v > 0.3) { const h = mid(j.lw, j.rw); this.bx = h.x; this.by = h.y; }
+    else if (j) this.bx = mid(j.ls, j.rs).x;
+    this.bw = T * lerp(1.8, 1.1, p);
     if (t >= this.next) {
-      const n = Math.random() < lerp(0.1, 0.55, p) + (G.fever ? 0.3 : 0) ? 2 : 1;
+      const n = Math.random() < lerp(0, 0.5, p) + (G.fever ? 0.3 : 0) ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        this.items.push({ x: Math.max(T * 0.4, Math.min(VW - T * 0.4, calib.C.x + rand(-2.3, 2.3) * T)), y: -T * 0.3,
-          vy: T * lerp(1.5, 2.8, p) * rand(0.85, 1.15), bomb: Math.random() < lerp(0.1, 0.32, p), r: T * 0.22 });
+        this.items.push({ x: Math.max(T * 0.4, Math.min(VW - T * 0.4, calib.C.x + rand(-3, 3) * T)), y: -T * 0.3,
+          vy: T * lerp(1.2, 2.6, p) * rand(0.85, 1.15), bomb: Math.random() < lerp(0.05, 0.3, p), r: T * 0.22 });
       }
-      this.next = t + lerp(0.75, 0.32, p) * (G.fever ? 0.6 : 1);
+      this.next = t + lerp(0.95, 0.35, p) * (G.fever ? 0.6 : 1);
     }
     for (const it of this.items) {
-      const prevY = it.y; it.y += it.vy / 60 * (this.dt || 1);
-      if (!it.done && prevY < this.by && it.y >= this.by) {
-        if (Math.abs(it.x - this.bx) < this.bw / 2) {
-          it.done = true;
-          if (it.bomb) bad(30, it.x, it.y, now, '폭탄!'); else hit(10, it.x, it.y, now);
-        }
+      it.y += it.vy / 60 * (this.dt || 1);
+      if (!it.done && Math.abs(it.x - this.bx) < this.bw / 2 && it.y > this.by - T * 0.2 && it.y < this.by + T * 0.25) {
+        it.done = true;
+        if (it.bomb) bad(30, it.x, it.y, now, '폭탄!'); else hit(10, it.x, it.y, now);
       }
       if (!it.done && it.y > VH + it.r) { it.done = true; if (!it.bomb) miss(); }
     }
@@ -228,12 +228,12 @@ const Snow = {
 };
 
 // ================= 게임 2. 두더지 잡기 =================
-const SPOTS = [[-1.6, -1.0], [1.6, -1.0], [-1.2, -2.0], [1.2, -2.0], [-1.75, 0], [1.75, 0], [-0.9, 1.75], [0.9, 1.75], [0, -2.35]];
+const SPOTS = [[-1.6, -1.0], [1.6, -1.0], [-1.2, -2.0], [1.2, -2.0], [-1.75, 0], [1.75, 0], [-0.9, 1.75], [0.9, 1.75], [0, -2.35], [-2.7, -0.9], [2.7, -0.9], [-2.5, -1.9], [2.5, -1.9], [-2.2, 1.75], [2.2, 1.75]];
 const Mole = {
   id: 'mole', name: '두더지 잡기', color: '#caffbf', dur: 45, desc: '나타난 두더지를 손으로(발 표시는 발로) 빠르게! 빨간 두더지는 건드리지 마세요.',
   start() { this.moles = []; this.gap = 0; },
   update(now, t, p, j) {
-    const T = calib.T, conc = G.fever ? 3 : p < 0.3 ? 1 : p < 0.65 ? 2 : 3;
+    const T = calib.T, conc = G.fever ? 3 : p < 0.35 ? 1 : p < 0.7 ? 2 : 3;
     if (this.moles.length < conc && t >= this.gap) {
       // 지금 손발이 있는 자리에는 두더지가 나오지 않게 (가만히 있어도 잡히는 것 방지)
       const limbs = j ? [j.lw, j.rw, j.la, j.ra].filter(q => q.v > 0.3) : [];
@@ -242,10 +242,10 @@ const Mole = {
       if (free.length) {
         const s = free[Math.floor(Math.random() * free.length)];
         const foot = s.y > calib.C.y + T, r = Math.random();
-        const type = r < lerp(0.08, 0.2, p) ? 'bomb' : foot ? 'foot' : 'hand';
-        this.moles.push({ x: s.x, y: s.y, i: s.i, type, born: t, life: lerp(1.3, 0.6, p) * (type === 'foot' ? 1.4 : 1) });
+        const type = r < lerp(0.03, 0.2, p) ? 'bomb' : foot ? 'foot' : 'hand';
+        this.moles.push({ x: s.x, y: s.y, i: s.i, type, born: t, life: lerp(1.7, 0.6, p) * (type === 'foot' ? 1.4 : 1) });
       }
-      this.gap = t + lerp(0.35, 0.12, p);
+      this.gap = t + lerp(0.5, 0.12, p);
     }
     for (const m of this.moles) {
       if (!j || t - m.born < 0.12) continue;
@@ -284,9 +284,11 @@ const Snack = {
     const T = calib.T, conc = G.fever ? 3 : p < 0.5 ? 1 : 2;
     if (this.snacks.length < conc && t >= this.gap) {
       const gold = Math.random() < 0.15;
-      const s = { x0: calib.C.x + rand(-1.6, 1.6) * T, y: calib.C.y + T * (-lerp(1.8, 2.45, p) + rand(-0.15, 0.15) - (gold ? 0.2 : 0)),
-        amp: T * lerp(0, 0.6, p) * rand(0.5, 1), ph: rand(0, 6.28), born: t, life: lerp(2.6, 1.5, p), gold };
-      s.y = Math.max(T * 0.35, s.y); this.snacks.push(s); this.gap = t + lerp(0.4, 0.15, p);
+      this.side = -(this.side || 1); // 왼쪽 ↔ 오른쪽 번갈아
+      const s = { x0: Math.max(T * 0.5, Math.min(VW - T * 0.5, calib.C.x + this.side * rand(0.6, 3.0) * T)),
+        y: calib.C.y + T * (-lerp(1.5, 2.45, p) + rand(-0.15, 0.15) - (gold ? 0.2 : 0)),
+        amp: T * lerp(0, 0.6, p) * rand(0.5, 1), ph: rand(0, 6.28), born: t, life: lerp(3.2, 1.5, p), gold };
+      s.y = Math.max(T * 0.35, s.y); this.snacks.push(s); this.gap = t + lerp(0.6, 0.15, p);
     }
     for (const s of this.snacks) {
       s.x = s.x0 + s.amp * Math.sin(2 * Math.PI * 0.6 * (t - s.born) + s.ph);
@@ -317,13 +319,15 @@ const Fruit = {
   update(now, t, p, j, dt) {
     const T = calib.T, g = T * 5.5;
     if (t >= this.next) {
-      const n = 1 + (Math.random() < lerp(0.1, 0.6, p) ? 1 : 0) + (G.fever && Math.random() < 0.6 ? 1 : 0);
+      const n = 1 + (Math.random() < lerp(0, 0.6, p) ? 1 : 0) + (G.fever && Math.random() < 0.6 ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const y0 = VH + T * 0.4, apex = calib.C.y + T * rand(-2.4, -1.0);
-        this.fruits.push({ x: calib.C.x + rand(-1.8, 1.8) * T, y: y0, vx: T * rand(-0.5, 0.5), vy: -Math.sqrt(2 * g * (y0 - apex)) * rand(0.98, 1.02),
-          r: T * 0.3, bomb: Math.random() < lerp(0.1, 0.25, p), c: FRUITS[Math.floor(Math.random() * FRUITS.length)] });
+        this.side = -(this.side || 1); // 왼쪽 ↔ 오른쪽 번갈아
+        const fx = Math.max(T * 0.5, Math.min(VW - T * 0.5, calib.C.x + this.side * rand(0.5, 3.0) * T));
+        this.fruits.push({ x: fx, y: y0, vx: T * rand(-0.4, 0.4), vy: -Math.sqrt(2 * g * (y0 - apex)) * rand(0.98, 1.02),
+          r: T * 0.3, bomb: Math.random() < lerp(0.05, 0.25, p), c: FRUITS[Math.floor(Math.random() * FRUITS.length)] });
       }
-      this.next = t + lerp(1.0, 0.42, p) * (G.fever ? 0.65 : 1);
+      this.next = t + lerp(1.3, 0.42, p) * (G.fever ? 0.65 : 1);
     }
     for (const f of this.fruits) { f.vy += g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
     if (j && this.prev) {
@@ -366,16 +370,17 @@ const Fruit = {
 };
 
 // ================= 게임 5. 벽 통과하기 =================
-const T_L = norm(-1, 0), T_R = norm(1, 0), WALL_TOL = 0.30;
+const T_L = norm(-1, 0), T_R = norm(1, 0), WALL_TOL = 0.27;
+const Y_L = norm(-0.55, -0.83), Y_R = norm(0.55, -0.83);
 const WALL_LIST = [
-  { name: '만세!', color: '#ff5d73', ms: 4000, la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] },
-  { name: '양팔 벌리기', color: '#4cc9f0', ms: 3600, la: [T_L, T_L], ra: [T_R, T_R] },
-  { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', ms: 3200, la: [norm(-0.12, -0.99), norm(-0.12, -0.99)], ra: [T_R, T_R] },
-  { name: '옆으로 기울이기', color: '#f4a261', ms: 2900, lean: 22, la: [norm(0.25, -0.97), norm(0.6, -0.8)], ra: [norm(0.35, 0.94), norm(0.3, 0.95)] },
-  { name: '기마 자세', color: '#2ec4b6', ms: 2600, drop: 0.55, la: [T_L, T_L], ra: [T_R, T_R], ll: [norm(-0.75, 0.66), norm(0.68, 0.73)], rl: [norm(0.75, 0.66), norm(-0.68, 0.73)] },
-  { name: '한쪽 다리 들기', color: '#e76fae', ms: 2400, lean: -8, la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] },
-  { name: '반대로 기울이기', color: '#f4a261', ms: 2200, lean: -22, noPreview: true, la: [norm(-0.35, 0.94), norm(-0.3, 0.95)], ra: [norm(-0.25, -0.97), norm(-0.6, -0.8)] },
-  { name: '마지막! 만세', color: '#ff5d73', ms: 2000, noPreview: true, la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] }
+  { name: '만세!', color: '#ff5d73', ms: 3800, la: [Y_L, Y_L], ra: [Y_R, Y_R] },
+  { name: '오른쪽 다리 옆으로 들기', color: '#e76fae', ms: 3500, lean: -8, la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] },
+  { name: '별 모양', color: '#ffd166', ms: 3200, drop: 0.2, la: [norm(-0.7, -0.7), norm(-0.7, -0.7)], ra: [norm(0.7, -0.7), norm(0.7, -0.7)], ll: [norm(-0.45, 0.89), norm(-0.45, 0.89)], rl: [norm(0.45, 0.89), norm(0.45, 0.89)] },
+  { name: '기마 자세', color: '#2ec4b6', ms: 3000, drop: 0.55, la: [T_L, T_L], ra: [T_R, T_R], ll: [norm(-0.75, 0.66), norm(0.68, 0.73)], rl: [norm(0.75, 0.66), norm(-0.68, 0.73)] },
+  { name: '왼쪽 다리 들고 만세', color: '#e76fae', ms: 2800, lean: 8, la: [Y_L, Y_L], ra: [Y_R, Y_R], ll: [norm(-0.7, 0.71), norm(-0.7, 0.71)] },
+  { name: '옆으로 런지', color: '#8ecae6', ms: 2600, drop: 0.4, la: [T_L, T_L], ra: [T_R, T_R], ll: [norm(-0.75, 0.66), norm(0, 1)], rl: [norm(0.594, 0.805), norm(0.594, 0.805)] },
+  { name: '쪼그려 앉아 만세', color: '#2ec4b6', ms: 2400, drop: 0.85, noPreview: true, la: [Y_L, Y_L], ra: [Y_R, Y_R], ll: [norm(-0.85, 0.53), norm(0.85, 0.53)], rl: [norm(0.85, 0.53), norm(-0.85, 0.53)] },
+  { name: '마지막! 다리 들고 기울이기', color: '#f4a261', ms: 2200, lean: -15, noPreview: true, la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] }
 ];
 const WALL_JUDGE = ['nose', 'lear', 'rear', 'ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
 function targetPose(w) {
@@ -434,7 +439,7 @@ const Wall = {
           for (const k of WALL_JUDGE) { pass[k] = this.frames > 0 && this.hits[k] / this.frames >= 0.5; if (pass[k]) n++; }
           this.pass = pass; this.n = n; this.phase = 'show'; this.t1 = t;
           const c = calib.C;
-          if (n >= 12) hit(n * 2, c.x, c.y - calib.T * 2.6, now, n === 15 ? '완벽!' : '통과!');
+          if (n >= 13) hit(n * 2, c.x, c.y - calib.T * 2.6, now, n === 15 ? '완벽!' : '통과!');
           else { G.score += Math.round(n * mult()); miss(); G.pops.push({ text: '쾅! +' + n, x: c.x, y: c.y - calib.T * 2.6, t: now, color: '#ff4d4d' }); snd(140, 0.3, 'sawtooth', 0.2); G.shakeUntil = now + 300; }
         }
       }
@@ -520,8 +525,11 @@ function loop(now) {
     else {
       if (!calibStart) calibStart = now;
       calibBuf.push(j);
-      const left = 2 - (now - calibStart) / 1000;
-      msg(left > 0 ? Math.ceil(left) : '', '좋아요! 그대로…');
+      const left = 2 - (now - calibStart) / 1000, frac = Math.min(1, 1 - left / 2);
+      msg('', '몸 크기 재는 중… 그대로 있어요');
+      const bw = Math.min(600, cv.width * 0.5), bx = (cv.width - bw) / 2, byy = cv.height / 2 + 60;
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(bx, byy, bw, 22);
+      ctx.fillStyle = '#38d27a'; ctx.fillRect(bx, byy, bw * frac, 22);
       if (left <= 0) { calib = buildCalib(calibBuf); state = 'count'; t0 = t; resetScore(); }
     }
   }
@@ -534,7 +542,7 @@ function loop(now) {
   }
   if (state === 'play') {
     const el = t - t0;
-    const p = game.dur ? el / game.dur : game.progress();
+    const p = game.dur ? Math.pow(Math.min(1, el / game.dur), 1.8) : game.progress();
     if (game.dur) G.fever = game.dur - el <= 10;
     game.dt = dt * 60;
     game.update(now, t, p, j, dt);
