@@ -3,358 +3,579 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>벽 통과하기 시험판</title>
+<title>신체영역 모션 게임 5종 · 시험판</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0d1020; color: #fff; overflow: hidden;
+  html, body { margin: 0; height: 100%; background: #0b0f24; color: #fff; overflow: hidden;
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
   #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   #v { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
   .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center;
-    background: rgba(13,16,32,.88); border-radius: 24px; padding: 40px 56px; max-width: 90vw; }
-  .panel h1 { margin: 0 0 12px; font-size: 52px; }
-  .panel p { margin: 8px 0; font-size: 24px; color: #cdd3ea; line-height: 1.5; }
-  button { font: inherit; font-size: 28px; font-weight: 700; padding: 18px 44px; margin: 18px 8px 0; border: 0; border-radius: 14px;
+    background: rgba(11,15,36,.92); border-radius: 26px; padding: 36px 48px; width: min(1100px, 94vw); }
+  .panel h1 { margin: 0 0 6px; font-size: 48px; }
+  .panel p { margin: 6px 0; font-size: 22px; color: #c9cfe8; line-height: 1.5; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 22px; }
+  .g { border: 0; border-radius: 18px; padding: 20px 14px; color: #0b0f24; cursor: pointer; font: inherit; text-align: center; }
+  .g b { display: block; font-size: 26px; margin-bottom: 6px; }
+  .g span { font-size: 17px; line-height: 1.4; display: block; }
+  button.main { font: inherit; font-size: 26px; font-weight: 700; padding: 16px 40px; margin: 20px 8px 0; border: 0; border-radius: 14px;
     background: #ffcc33; color: #1a1400; cursor: pointer; }
-  button.sub { background: #39406a; color: #fff; font-size: 22px; padding: 14px 28px; }
-  button.sel { outline: 4px solid #ffcc33; }
-  #top { position: fixed; top: 20px; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 800;
-    text-shadow: 0 3px 12px rgba(0,0,0,.7); pointer-events: none; }
-  #sub { position: fixed; top: 82px; left: 0; right: 0; text-align: center; font-size: 26px; color: #dfe4f7;
-    text-shadow: 0 2px 8px rgba(0,0,0,.8); pointer-events: none; }
-  #big { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 140px;
-    font-weight: 900; text-shadow: 0 6px 24px rgba(0,0,0,.8); pointer-events: none; }
+  button.sub { font: inherit; font-size: 20px; padding: 12px 24px; margin: 20px 8px 0; border: 0; border-radius: 12px; background: #39406a; color: #fff; cursor: pointer; }
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 16px 28px; pointer-events: none; text-shadow: 0 3px 12px rgba(0,0,0,.8); }
+  #hudName { font-size: 28px; font-weight: 800; }
+  #hudScore { font-size: 64px; font-weight: 900; line-height: 1; }
+  #hudCombo { font-size: 26px; font-weight: 800; color: #ffcc33; text-align: center; min-height: 32px; }
+  #hudTime { font-size: 40px; font-weight: 900; text-align: right; min-width: 150px; }
+  #msg { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none;
+    text-shadow: 0 6px 24px rgba(0,0,0,.85); }
+  #msgBig { font-size: 130px; font-weight: 900; }
+  #msgSub { font-size: 30px; font-weight: 700; color: #e7ebfb; }
   #fps { position: fixed; right: 14px; bottom: 10px; font-size: 14px; color: #8a91b0; }
   .hide { display: none !important; }
-  table { margin: 18px auto 0; border-collapse: collapse; font-size: 24px; }
-  td { padding: 8px 18px; border-bottom: 1px solid #39406a; text-align: left; }
-  td.n { text-align: right; font-weight: 800; color: #ffcc33; }
 </style>
 </head>
 <body>
 <video id="v" playsinline muted autoplay></video>
 <canvas id="c"></canvas>
-<div id="top"></div>
-<div id="sub"></div>
-<div id="big"></div>
+<div id="hud" class="hide">
+  <div id="hudName"></div>
+  <div><div id="hudScore">0</div><div id="hudCombo"></div></div>
+  <div id="hudTime"></div>
+</div>
+<div id="msg"><div id="msgBig"></div><div id="msgSub"></div></div>
 <div id="fps"></div>
 
-<div class="panel" id="intro">
-  <h1>벽 통과하기 · 시험판</h1>
-  <p>전자칠판에서 2.5~3.5m 떨어져서, 머리부터 발끝까지 화면에 보이게 서 주세요.</p>
-  <p>구멍 크기</p>
-  <div>
-    <button class="sub" data-tol="0.42">넉넉하게</button>
-    <button class="sub sel" data-tol="0.34">보통</button>
-    <button class="sub" data-tol="0.27">빡빡하게</button>
-  </div>
-  <button id="start">카메라 켜고 시작</button>
+<div class="panel" id="menu">
+  <h1>신체영역 모션 게임 5종</h1>
+  <p>전자칠판에서 2.5~3.5m 떨어져 머리부터 발끝까지 보이게 서 주세요. 게임마다 처음에 양팔을 벌리고 2초 서 있으면 시작해요.</p>
+  <div class="games" id="games"></div>
+  <button class="sub" id="fs">전체 화면</button>
 </div>
 
-<div class="panel hide" id="done">
-  <h1 id="doneTitle">결과</h1>
-  <table id="doneTable"></table>
-  <button id="again">다시 하기</button>
-  <button class="sub" id="recal">몸 크기 다시 맞추기</button>
+<div class="panel hide" id="result">
+  <h1 id="resTitle"></h1>
+  <p id="resScore" style="font-size:72px;font-weight:900;color:#ffcc33;margin:10px 0"></p>
+  <p id="resDetail"></p>
+  <button class="main" id="again">다시 하기</button>
+  <button class="sub" id="toMenu">다른 게임</button>
 </div>
 
 <script type="module">
 {
-  const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-  const $ = id => document.getElementById(id);
-  const cv = $('c'), ctx = cv.getContext('2d'), video = $('v');
-  const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
+// ================= 공통 =================
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d'), video = $('v');
+const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 
-  // 판정에 쓰는 지점 15개: 관절 12개 + 머리(코, 양쪽 귀). 화면은 거울처럼 보이므로 사람의 왼쪽 = 화면 왼쪽
-  const J = { nose: 0, lear: 7, rear: 8, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
-  const JUDGE = ['nose', 'lear', 'rear', 'ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
-  const LINKS = [['ls','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh'],['lh','lk'],['lk','la'],['rh','rk'],['rk','ra']];
+const J = { nose: 0, lear: 7, rear: 8, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28 };
+const LINKS = [['ls','rs'],['ls','le'],['le','lw'],['rs','re'],['re','rw'],['ls','lh'],['rs','rh'],['lh','rh'],['lh','lk'],['lk','la'],['rh','rk'],['rk','ra']];
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const norm = (x, y) => { const l = Math.hypot(x, y); return [x / l, y / l]; };
+const segDist = (p, a, b) => { // 점 p와 선분 ab 사이 거리
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+};
 
-  // 벽 자세 (화면 좌표, 아래가 +y, l = 화면 왼쪽)
-  // arms: [위팔 방향, 아래팔 방향], legs: [허벅지 방향, 정강이 방향] (없으면 서 있는 자세 그대로)
-  // lean: 몸통 기울기(도, + = 화면 오른쪽), drop: 골반이 내려가는 정도(몸통 길이 배)
-  const norm = (x, y) => { const l = Math.hypot(x, y); return [x / l, y / l]; };
-  const T_L = norm(-1, 0), T_R = norm(1, 0);
-  const WALLS = [
-    { name: '만세!', color: '#ff5d73', ms: 4500,
-      la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] },
-    { name: '양팔 벌리기', color: '#4cc9f0', ms: 4000, la: [T_L, T_L], ra: [T_R, T_R] },
-    { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', ms: 3500,
-      la: [norm(-0.12, -0.99), norm(-0.12, -0.99)], ra: [T_R, T_R] },
-    { name: '몸을 옆으로 기울이기', color: '#f4a261', ms: 3200, lean: 22,
-      la: [norm(0.25, -0.97), norm(0.6, -0.8)], ra: [norm(0.35, 0.94), norm(0.3, 0.95)] },
-    { name: '기마 자세 (쭈그려 앉고 양팔 벌리기)', color: '#2ec4b6', ms: 2800, drop: 0.55,
-      la: [T_L, T_L], ra: [T_R, T_R],
-      ll: [norm(-0.75, 0.66), norm(0.68, 0.73)], rl: [norm(0.75, 0.66), norm(-0.68, 0.73)] },
-    { name: '한쪽 다리 옆으로 들기', color: '#e76fae', ms: 2500, lean: -8, noPreview: true,
-      la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] }
-  ];
-  const JUDGE_MS = 500, RESULT_MS = 2800, READY_MS = 2500;
-
-  let tol = 0.34, landmarker = null, lm = null, R = { x: 0, y: 0, w: 1, h: 1, s: 1 };
-  let state = 'intro', t0 = 0, wallIdx = 0, calib = null, calibStart = 0, calibBuf = [];
-  let judgeHits = null, judgeFrames = 0, lastScore = 0, lastJoints = null, scores = [];
-  let mask = null, maskScale = 0.25;
-  let fpsN = 0, fpsT = performance.now();
-
-  // 선택 버튼
-  document.querySelectorAll('[data-tol]').forEach(b => b.onclick = () => {
-    tol = +b.dataset.tol;
-    document.querySelectorAll('[data-tol]').forEach(x => x.classList.toggle('sel', x === b));
-  });
-
-  function setText(top, sub, big) {
-    $('top').textContent = top || ''; $('sub').textContent = sub || ''; $('big').textContent = big || '';
+// 떨림 보정 (One Euro)
+const alphaOf = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff) / dt);
+class OneEuro {
+  constructor() { this.x = null; this.dx = 0; }
+  f(v, dt) {
+    if (this.x === null) { this.x = v; return v; }
+    this.dx += alphaOf(1.0, dt) * ((v - this.x) / dt - this.dx);
+    this.x += alphaOf(0.3 + 6.0 * Math.abs(this.dx), dt) * (v - this.x);
+    return this.x;
   }
+}
+let filters = null, lastDetect = 0;
+function smooth(raw, now) {
+  if (!raw) { filters = null; return null; }
+  const dt = filters ? Math.max(0.001, (now - lastDetect) / 1000) : 1 / 30;
+  lastDetect = now;
+  if (!filters) filters = raw.map(() => ({ x: new OneEuro(), y: new OneEuro() }));
+  return raw.map((p, i) => ({ x: filters[i].x.f(p.x, dt), y: filters[i].y.f(p.y, dt), visibility: p.visibility }));
+}
 
-  function resize() {
-    cv.width = innerWidth; cv.height = innerHeight;
-    wallCv.width = cv.width; wallCv.height = cv.height;
-    const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-    const s = Math.min(cv.width / vw, cv.height / vh);
-    R = { x: (cv.width - vw * s) / 2, y: (cv.height - vh * s) / 2, w: vw * s, h: vh * s, s };
+// 효과음 (직접 만든 소리)
+let AC = null;
+function snd(f, d = 0.08, type = 'sine', v = 0.15) {
+  if (!AC) return;
+  try {
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch (e) {}
+}
+
+// 화면 배치: 영상(거울)을 화면에 꽉 차게
+let R = { x: 0, y: 0, s: 1 }, VW = 1280, VH = 720;
+function resize() {
+  cv.width = innerWidth; cv.height = innerHeight; wallCv.width = cv.width; wallCv.height = cv.height;
+  VW = video.videoWidth || 1280; VH = video.videoHeight || 720;
+  const s = Math.min(cv.width / VW, cv.height / VH);
+  R = { x: (cv.width - VW * s) / 2, y: (cv.height - VH * s) / 2, s };
+}
+addEventListener('resize', resize);
+const sx = X => R.x + X * R.s, sy = Y => R.y + Y * R.s, ss = L => L * R.s;
+
+let landmarker = null, lm = null;
+function joints() {
+  if (!lm) return null;
+  const o = {};
+  for (const k in J) { const p = lm[J[k]]; o[k] = { x: (1 - p.x) * VW, y: p.y * VH, v: p.visibility ?? 1 }; }
+  return o;
+}
+
+// ================= 점수 · 콤보 · 피버 =================
+const G = { score: 0, combo: 0, maxCombo: 0, hits: 0, misses: 0, bads: 0, fever: false, shakeUntil: 0, pops: [] };
+function resetScore() { Object.assign(G, { score: 0, combo: 0, maxCombo: 0, hits: 0, misses: 0, bads: 0, fever: false, shakeUntil: 0, pops: [] }); }
+function mult() { return (1 + Math.min(4, Math.floor(G.combo / 5)) * 0.5) * (G.fever ? 2 : 1); }
+function hit(pts, x, y, now, label) {
+  const p = Math.round(pts * mult());
+  G.score += p; G.combo++; G.hits++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  G.pops.push({ text: (label ? label + ' ' : '') + '+' + p, x, y, t: now, color: G.fever ? '#ff7b54' : '#ffe066' });
+  snd(520 + Math.min(G.combo, 20) * 30, 0.09, 'triangle', 0.18);
+}
+function miss() { if (G.combo >= 5) snd(200, 0.15, 'square', 0.06); G.combo = 0; G.misses++; }
+function bad(pts, x, y, now, label) {
+  G.score = Math.max(0, G.score - pts); G.combo = 0; G.bads++; G.shakeUntil = now + 350;
+  G.pops.push({ text: (label || '쾅!') + ' -' + pts, x, y, t: now, color: '#ff4d4d' });
+  snd(110, 0.35, 'sawtooth', 0.22);
+}
+
+// ================= 몸 크기 맞추기 (2초) =================
+let calib = null;
+function calibCheck(j) {
+  if (!j) return '사람이 보이지 않아요. 카메라 앞에 서 주세요';
+  if (j.la.v < 0.5 || j.ra.v < 0.5) return '발끝까지 보이게 조금 뒤로 물러나 주세요';
+  const T = dist(mid(j.ls, j.rs), mid(j.lh, j.rh));
+  const level = Math.abs(j.lw.y - j.ls.y) < 0.45 * T && Math.abs(j.rw.y - j.rs.y) < 0.45 * T;
+  if (!(level && Math.abs(j.rw.x - j.lw.x) > 2.3 * Math.abs(j.rs.x - j.ls.x))) return '양팔을 옆으로 쭉 펴 주세요';
+  return '';
+}
+function buildCalib(buf) {
+  const avg = k => { let x = 0, y = 0; for (const f of buf) { x += f[k].x; y += f[k].y; } return { x: x / buf.length, y: y / buf.length }; };
+  const A = {}; for (const k of Object.keys(J)) A[k] = avg(k);
+  const C = mid(A.lh, A.rh), S = mid(A.ls, A.rs), T = dist(S, C);
+  const d2 = (a, b) => norm(b.x - a.x, b.y - a.y), ears = mid(A.lear, A.rear);
+  return {
+    C, T, sw: dist(A.ls, A.rs) / 2 / T, hw: dist(A.lh, A.rh) / 2 / T,
+    nk: dist(S, A.nose) / T, eo: dist(A.lear, A.rear) / 2 / T, eu: (A.nose.y - ears.y) / T,
+    ua: (dist(A.ls, A.le) + dist(A.rs, A.re)) / 2 / T, fa: (dist(A.le, A.lw) + dist(A.re, A.rw)) / 2 / T,
+    th: (dist(A.lh, A.lk) + dist(A.rh, A.rk)) / 2 / T, sh: (dist(A.lk, A.la) + dist(A.rk, A.ra)) / 2 / T,
+    ll: [d2(A.lh, A.lk), d2(A.lk, A.la)], rl: [d2(A.rh, A.rk), d2(A.rk, A.ra)]
+  };
+}
+// 사람 기준 좌표(골반 중심 = 0, 몸통 길이 = 1) → 영상 좌표
+const at = (dx, dy) => ({ x: calib.C.x + dx * calib.T, y: calib.C.y + dy * calib.T });
+const inVideo = (p, m = 0) => p.x > m && p.x < VW - m && p.y > m && p.y < VH - m;
+
+// ================= 게임 1. 눈송이 바구니 =================
+const Snow = {
+  id: 'snow', name: '눈송이 바구니', color: '#bde0fe', dur: 45, desc: '몸을 좌우로 움직여 눈송이를 받아요. 폭탄은 피하기!',
+  start() { this.items = []; this.next = 0; this.bx = calib.C.x; },
+  update(now, t, p, j) {
+    const T = calib.T;
+    if (j) this.bx = mid(j.ls, j.rs).x;
+    this.bw = T * lerp(1.7, 1.05, p); this.by = calib.C.y;
+    if (t >= this.next) {
+      const n = Math.random() < lerp(0.1, 0.55, p) + (G.fever ? 0.3 : 0) ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        this.items.push({ x: Math.max(T * 0.4, Math.min(VW - T * 0.4, calib.C.x + rand(-2.3, 2.3) * T)), y: -T * 0.3,
+          vy: T * lerp(1.5, 2.8, p) * rand(0.85, 1.15), bomb: Math.random() < lerp(0.1, 0.32, p), r: T * 0.22 });
+      }
+      this.next = t + lerp(0.75, 0.32, p) * (G.fever ? 0.6 : 1);
+    }
+    for (const it of this.items) {
+      const prevY = it.y; it.y += it.vy / 60 * (this.dt || 1);
+      if (!it.done && prevY < this.by && it.y >= this.by) {
+        if (Math.abs(it.x - this.bx) < this.bw / 2) {
+          it.done = true;
+          if (it.bomb) bad(30, it.x, it.y, now, '폭탄!'); else hit(10, it.x, it.y, now);
+        }
+      }
+      if (!it.done && it.y > VH + it.r) { it.done = true; if (!it.bomb) miss(); }
+    }
+    this.items = this.items.filter(it => !it.done && it.y < VH + it.r * 2);
+  },
+  draw() {
+    for (const it of this.items) {
+      const x = sx(it.x), y = sy(it.y), r = ss(it.r);
+      if (it.bomb) {
+        ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = r * 0.25; ctx.stroke();
+        ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(x + r * 0.6, y - r * 0.9, r * 0.28, 0, 7); ctx.fill();
+      } else {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.22; ctx.lineCap = 'round';
+        for (let a = 0; a < 6; a++) {
+          const an = a * Math.PI / 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r); ctx.stroke();
+        }
+      }
+    }
+    const bx = sx(this.bx), by = sy(this.by), bw = ss(this.bw), bh = ss(calib.T * 0.35);
+    ctx.fillStyle = '#c68642'; ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(bx - bw / 2, by); ctx.lineTo(bx + bw / 2, by); ctx.lineTo(bx + bw * 0.38, by + bh); ctx.lineTo(bx - bw * 0.38, by + bh); ctx.closePath();
+    ctx.fill(); ctx.stroke();
   }
-  addEventListener('resize', resize);
+};
 
-  // 영상 좌표(거울) → 화면 좌표
-  const vx = p => (1 - p.x) * (video.videoWidth || 1280);
-  const vy = p => p.y * (video.videoHeight || 720);
-  const sx = X => R.x + X * R.s, sy = Y => R.y + Y * R.s;
-
-  function joints() {
-    if (!lm) return null;
-    const o = {};
-    for (const k in J) { const p = lm[J[k]]; o[k] = { x: vx(p), y: vy(p), v: p.visibility ?? 1 }; }
-    return o;
+// ================= 게임 2. 두더지 잡기 =================
+const SPOTS = [[-1.6, -1.0], [1.6, -1.0], [-1.2, -2.0], [1.2, -2.0], [-1.75, 0], [1.75, 0], [-0.9, 1.75], [0.9, 1.75], [0, -2.35]];
+const Mole = {
+  id: 'mole', name: '두더지 잡기', color: '#caffbf', dur: 45, desc: '나타난 두더지를 손으로(발 표시는 발로) 빠르게! 빨간 두더지는 건드리지 마세요.',
+  start() { this.moles = []; this.gap = 0; },
+  update(now, t, p, j) {
+    const T = calib.T, conc = G.fever ? 3 : p < 0.3 ? 1 : p < 0.65 ? 2 : 3;
+    if (this.moles.length < conc && t >= this.gap) {
+      // 지금 손발이 있는 자리에는 두더지가 나오지 않게 (가만히 있어도 잡히는 것 방지)
+      const limbs = j ? [j.lw, j.rw, j.la, j.ra].filter(q => q.v > 0.3) : [];
+      const free = SPOTS.map((s, i) => Object.assign(at(s[0], s[1]), { i }))
+        .filter(s => inVideo(s, T * 0.3) && !this.moles.some(m => m.i === s.i) && !limbs.some(q => dist(q, s) < T * 0.9));
+      if (free.length) {
+        const s = free[Math.floor(Math.random() * free.length)];
+        const foot = s.y > calib.C.y + T, r = Math.random();
+        const type = r < lerp(0.08, 0.2, p) ? 'bomb' : foot ? 'foot' : 'hand';
+        this.moles.push({ x: s.x, y: s.y, i: s.i, type, born: t, life: lerp(1.3, 0.6, p) * (type === 'foot' ? 1.4 : 1) });
+      }
+      this.gap = t + lerp(0.35, 0.12, p);
+    }
+    for (const m of this.moles) {
+      if (!j || t - m.born < 0.12) continue;
+      const parts = m.type === 'foot' ? [j.la, j.ra] : [j.lw, j.rw];
+      if (parts.some(q => q.v > 0.3 && dist(q, m) < T * 0.5)) {
+        m.done = true;
+        if (m.type === 'bomb') bad(20, m.x, m.y, now, '앗!'); else hit(m.type === 'foot' ? 15 : 10, m.x, m.y, now);
+      }
+    }
+    for (const m of this.moles) if (!m.done && t - m.born > m.life) { m.done = true; if (m.type !== 'bomb') miss(); }
+    this.moles = this.moles.filter(m => !m.done);
+  },
+  draw(now, t) {
+    const T = calib.T;
+    for (const s of SPOTS) {
+      const q = at(s[0], s[1]); if (!inVideo(q, T * 0.3)) continue;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sx(q.x), sy(q.y) + ss(T * 0.2), ss(T * 0.45), ss(T * 0.16), 0, 0, 7); ctx.fill();
+    }
+    for (const m of this.moles) {
+      const x = sx(m.x), y = sy(m.y), r = ss(T * 0.38), left = 1 - (t - m.born) / m.life;
+      ctx.fillStyle = m.type === 'bomb' ? '#e63946' : '#8d5a3b'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.2, r * 0.16, 0, 7); ctx.arc(x + r * 0.35, y - r * 0.2, r * 0.16, 0, 7); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.2, r * 0.07, 0, 7); ctx.arc(x + r * 0.35, y - r * 0.2, r * 0.07, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, y, r + 10, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 ' + Math.round(r * 0.6) + 'px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(m.type === 'bomb' ? '✕' : m.type === 'foot' ? '발' : '손', x, y + r * 0.62);
+    }
   }
+};
 
-  // ---------- 시작 ----------
-  $('start').onclick = async () => {
-    $('intro').classList.add('hide');
-    setText('카메라 준비 중…', '권한 창이 뜨면 허용을 눌러 주세요');
+// ================= 게임 3. 과자 따기 =================
+const Snack = {
+  id: 'snack', name: '과자 따기', color: '#ffd6a5', dur: 45, desc: '높이 달린 과자를 손으로 따요. 높은 과자는 점프! 금색 과자는 보너스.',
+  start() { this.snacks = []; this.gap = 0; },
+  update(now, t, p, j) {
+    const T = calib.T, conc = G.fever ? 3 : p < 0.5 ? 1 : 2;
+    if (this.snacks.length < conc && t >= this.gap) {
+      const gold = Math.random() < 0.15;
+      const s = { x0: calib.C.x + rand(-1.6, 1.6) * T, y: calib.C.y + T * (-lerp(1.8, 2.45, p) + rand(-0.15, 0.15) - (gold ? 0.2 : 0)),
+        amp: T * lerp(0, 0.6, p) * rand(0.5, 1), ph: rand(0, 6.28), born: t, life: lerp(2.6, 1.5, p), gold };
+      s.y = Math.max(T * 0.35, s.y); this.snacks.push(s); this.gap = t + lerp(0.4, 0.15, p);
+    }
+    for (const s of this.snacks) {
+      s.x = s.x0 + s.amp * Math.sin(2 * Math.PI * 0.6 * (t - s.born) + s.ph);
+      if (j && [j.lw, j.rw].some(q => q.v > 0.3 && dist(q, s) < T * 0.45)) { s.done = true; hit(s.gold ? 30 : 10, s.x, s.y, now, s.gold ? '금과자!' : ''); }
+      else if (t - s.born > s.life) { s.done = true; miss(); }
+    }
+    this.snacks = this.snacks.filter(s => !s.done);
+  },
+  draw(now, t) {
+    const T = calib.T;
+    for (const s of this.snacks) {
+      const x = sx(s.x), y = sy(s.y), r = ss(T * 0.3), left = 1 - (t - s.born) / s.life;
+      if (left < 0.3 && Math.floor(t * 10) % 2) continue; // 사라지기 직전 깜빡임
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y - r); ctx.stroke();
+      ctx.fillStyle = s.gold ? '#ffd60a' : '#d4a373'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.strokeStyle = s.gold ? '#fff3b0' : '#a47148'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = s.gold ? '#fff' : '#5e3023';
+      for (const [a, b] of [[-0.35, -0.3], [0.3, -0.1], [-0.1, 0.35], [0.4, 0.4]]) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, r * 0.12, 0, 7); ctx.fill(); }
+    }
+  }
+};
+
+// ================= 게임 4. 과일 자르기 =================
+const FRUITS = ['#e63946', '#fb8500', '#90be6d', '#9b5de5'];
+const Fruit = {
+  id: 'fruit', name: '과일 자르기', color: '#ffadad', dur: 45, desc: '날아오는 과일을 손을 휘둘러 잘라요. 폭탄을 자르면 감점!',
+  start() { this.fruits = []; this.halves = []; this.next = 0; this.prev = null; this.trail = { lw: [], rw: [] }; },
+  update(now, t, p, j, dt) {
+    const T = calib.T, g = T * 5.5;
+    if (t >= this.next) {
+      const n = 1 + (Math.random() < lerp(0.1, 0.6, p) ? 1 : 0) + (G.fever && Math.random() < 0.6 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const y0 = VH + T * 0.4, apex = calib.C.y + T * rand(-2.4, -1.0);
+        this.fruits.push({ x: calib.C.x + rand(-1.8, 1.8) * T, y: y0, vx: T * rand(-0.5, 0.5), vy: -Math.sqrt(2 * g * (y0 - apex)) * rand(0.98, 1.02),
+          r: T * 0.3, bomb: Math.random() < lerp(0.1, 0.25, p), c: FRUITS[Math.floor(Math.random() * FRUITS.length)] });
+      }
+      this.next = t + lerp(1.0, 0.42, p) * (G.fever ? 0.65 : 1);
+    }
+    for (const f of this.fruits) { f.vy += g * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+    if (j && this.prev) {
+      for (const k of ['lw', 'rw']) {
+        const a = this.prev[k], b = j[k];
+        if (b.v < 0.3) continue;
+        const speed = dist(a, b) / Math.max(dt, 0.001);
+        this.trail[k].push({ x: b.x, y: b.y, t }); this.trail[k] = this.trail[k].filter(q => t - q.t < 0.25);
+        if (speed < T * 2.2) continue;
+        for (const f of this.fruits) {
+          if (f.done || segDist(f, a, b) > f.r + T * 0.12) continue;
+          f.done = true;
+          if (f.bomb) bad(30, f.x, f.y, now, '폭탄!');
+          else { hit(10, f.x, f.y, now); this.halves.push({ x: f.x, y: f.y, vx: -T, vy: f.vy * 0.3, c: f.c, r: f.r, t }, { x: f.x, y: f.y, vx: T, vy: f.vy * 0.3, c: f.c, r: f.r, t }); }
+        }
+      }
+    }
+    if (j) this.prev = { lw: { x: j.lw.x, y: j.lw.y }, rw: { x: j.rw.x, y: j.rw.y } };
+    for (const f of this.fruits) if (!f.done && f.vy > 0 && f.y > VH + f.r) { f.done = true; if (!f.bomb) miss(); }
+    this.fruits = this.fruits.filter(f => !f.done);
+    for (const h of this.halves) { h.vy += g * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
+    this.halves = this.halves.filter(h => t - h.t < 1);
+  },
+  draw() {
+    for (const f of this.fruits) {
+      const x = sx(f.x), y = sy(f.y), r = ss(f.r);
+      ctx.fillStyle = f.bomb ? '#1b1b1b' : f.c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      if (f.bomb) { ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = r * 0.22; ctx.stroke(); ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(x + r * 0.6, y - r * 0.9, r * 0.26, 0, 7); ctx.fill(); }
+      else { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.25, 0, 7); ctx.fill(); }
+    }
+    for (const h of this.halves) {
+      ctx.fillStyle = h.c; ctx.beginPath(); ctx.arc(sx(h.x), sy(h.y), ss(h.r), h.vx < 0 ? Math.PI / 2 : -Math.PI / 2, h.vx < 0 ? Math.PI * 1.5 : Math.PI / 2); ctx.fill();
+    }
+    for (const k of ['lw', 'rw']) {
+      const tr = this.trail[k]; if (tr.length < 2) continue;
+      ctx.strokeStyle = 'rgba(180,240,255,.9)'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath();
+      tr.forEach((q, i) => i ? ctx.lineTo(sx(q.x), sy(q.y)) : ctx.moveTo(sx(q.x), sy(q.y))); ctx.stroke();
+    }
+  }
+};
+
+// ================= 게임 5. 벽 통과하기 =================
+const T_L = norm(-1, 0), T_R = norm(1, 0), WALL_TOL = 0.30;
+const WALL_LIST = [
+  { name: '만세!', color: '#ff5d73', ms: 4000, la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] },
+  { name: '양팔 벌리기', color: '#4cc9f0', ms: 3600, la: [T_L, T_L], ra: [T_R, T_R] },
+  { name: '한 팔은 위, 한 팔은 옆', color: '#a78bfa', ms: 3200, la: [norm(-0.12, -0.99), norm(-0.12, -0.99)], ra: [T_R, T_R] },
+  { name: '옆으로 기울이기', color: '#f4a261', ms: 2900, lean: 22, la: [norm(0.25, -0.97), norm(0.6, -0.8)], ra: [norm(0.35, 0.94), norm(0.3, 0.95)] },
+  { name: '기마 자세', color: '#2ec4b6', ms: 2600, drop: 0.55, la: [T_L, T_L], ra: [T_R, T_R], ll: [norm(-0.75, 0.66), norm(0.68, 0.73)], rl: [norm(0.75, 0.66), norm(-0.68, 0.73)] },
+  { name: '한쪽 다리 들기', color: '#e76fae', ms: 2400, lean: -8, la: [T_L, T_L], ra: [T_R, T_R], rl: [norm(0.7, 0.71), norm(0.7, 0.71)] },
+  { name: '반대로 기울이기', color: '#f4a261', ms: 2200, lean: -22, noPreview: true, la: [norm(-0.35, 0.94), norm(-0.3, 0.95)], ra: [norm(-0.25, -0.97), norm(-0.6, -0.8)] },
+  { name: '마지막! 만세', color: '#ff5d73', ms: 2000, noPreview: true, la: [norm(-0.55, -0.83), norm(-0.55, -0.83)], ra: [norm(0.55, -0.83), norm(0.55, -0.83)] }
+];
+const WALL_JUDGE = ['nose', 'lear', 'rear', 'ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh', 'lk', 'rk', 'la', 'ra'];
+function targetPose(w) {
+  const c = calib, T = c.T, P = {}, a = (w.lean || 0) * Math.PI / 180;
+  const u = [Math.sin(a), -Math.cos(a)], p = [Math.cos(a), Math.sin(a)];
+  const add = (o, d, len) => ({ x: o.x + d[0] * len * T, y: o.y + d[1] * len * T });
+  const H = { x: c.C.x, y: c.C.y + (w.drop || 0) * T }, S = add(H, u, 1);
+  P.ls = add(S, p, -c.sw); P.rs = add(S, p, c.sw); P.lh = add(H, p, -c.hw); P.rh = add(H, p, c.hw);
+  P.nose = add(S, u, c.nk); const eb = add(P.nose, u, c.eu); P.lear = add(eb, p, -c.eo); P.rear = add(eb, p, c.eo);
+  const limb = (o, m, e, d, l1, l2) => { P[m] = add(P[o], d[0], l1); P[e] = add(P[m], d[1], l2); };
+  limb('ls', 'le', 'lw', w.la, c.ua, c.fa); limb('rs', 're', 'rw', w.ra, c.ua, c.fa);
+  limb('lh', 'lk', 'la', w.ll || c.ll, c.th, c.sh); limb('rh', 'rk', 'ra', w.rl || c.rl, c.th, c.sh);
+  return P;
+}
+function holePath(c, P, k, map, scale) {
+  const C = calib.C, q = p => map({ x: C.x + (p.x - C.x) * k, y: C.y + (p.y - C.y) * k });
+  const r = WALL_TOL * calib.T * k * scale;
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = r * 2;
+  c.beginPath();
+  for (const [a, b] of LINKS) { const A = q(P[a]), B = q(P[b]); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }
+  const n = q(P.nose), ms = q(mid(P.ls, P.rs)); c.moveTo(ms.x, ms.y); c.lineTo(n.x, n.y); c.stroke();
+  c.beginPath(); for (const kk of ['ls', 'rs', 'rh', 'lh']) { const A = q(P[kk]); c.lineTo(A.x, A.y); } c.closePath(); c.fill();
+  c.beginPath(); c.arc(n.x, n.y, r * 1.35, 0, Math.PI * 2); c.fill();
+}
+const MS = 0.25;
+const Wall = {
+  id: 'wall', name: '벽 통과하기', color: '#a0c4ff', dur: 0, desc: '다가오는 벽의 구멍 모양에 몸을 맞춰요. 벽은 점점 빨라져요!',
+  start(t) { this.i = 0; this.done = false; this.begin(t); },
+  begin(t) {
+    const w = WALL_LIST[this.i]; this.P = targetPose(w); this.t0 = t; this.phase = 'come'; this.frames = 0;
+    this.hits = Object.fromEntries(WALL_JUDGE.map(k => [k, 0]));
+    const m = document.createElement('canvas'); m.width = Math.ceil(cv.width * MS); m.height = Math.ceil(cv.height * MS);
+    const mc = m.getContext('2d'); mc.fillStyle = mc.strokeStyle = '#fff';
+    holePath(mc, this.P, 1, p => ({ x: sx(p.x) * MS, y: sy(p.y) * MS }), R.s * MS);
+    this.mask = { w: m.width, h: m.height, d: mc.getImageData(0, 0, m.width, m.height).data };
+  },
+  inHole(p) {
+    const x = Math.round(sx(p.x) * MS), y = Math.round(sy(p.y) * MS);
+    if (x < 0 || y < 0 || x >= this.mask.w || y >= this.mask.h) return false;
+    return this.mask.d[(y * this.mask.w + x) * 4 + 3] > 0;
+  },
+  progress() { return this.i / WALL_LIST.length; },
+  timeText() { return '벽 ' + Math.min(this.i + 1, WALL_LIST.length) + '/' + WALL_LIST.length; },
+  update(now, t, p, j) {
+    const w = WALL_LIST[this.i]; if (!w) return;
+    const el = (t - this.t0) * 1000;
+    G.fever = this.i >= WALL_LIST.length - 2;
+    this.k = Math.min(1, 0.22 + 0.78 * Math.pow(Math.min(1, el / w.ms), 1.6));
+    this.colors = null;
+    if (this.phase === 'come') {
+      if (!w.noPreview && el >= w.ms - 1000 && j) this.colors = Object.fromEntries(WALL_JUDGE.map(k => [k, j[k].v >= 0.3 && this.inHole(j[k])]));
+      if (el >= w.ms) {
+        if (j) { this.frames++; for (const k of WALL_JUDGE) if (j[k].v >= 0.3 && this.inHole(j[k])) this.hits[k]++; }
+        if (el >= w.ms + 450) {
+          const pass = {}; let n = 0;
+          for (const k of WALL_JUDGE) { pass[k] = this.frames > 0 && this.hits[k] / this.frames >= 0.5; if (pass[k]) n++; }
+          this.pass = pass; this.n = n; this.phase = 'show'; this.t1 = t;
+          const c = calib.C;
+          if (n >= 12) hit(n * 2, c.x, c.y - calib.T * 2.6, now, n === 15 ? '완벽!' : '통과!');
+          else { G.score += Math.round(n * mult()); miss(); G.pops.push({ text: '쾅! +' + n, x: c.x, y: c.y - calib.T * 2.6, t: now, color: '#ff4d4d' }); snd(140, 0.3, 'sawtooth', 0.2); G.shakeUntil = now + 300; }
+        }
+      }
+    } else if (this.phase === 'show') {
+      this.colors = this.pass; this.k = 1;
+      if (t - this.t1 >= 0.9) { this.i++; if (this.i < WALL_LIST.length) this.begin(t); else this.done = true; }
+    }
+  },
+  draw() {
+    const w = WALL_LIST[this.i]; if (!w || !this.P) return;
+    const C = calib.C, c = { x: sx(C.x), y: sy(C.y) }, k = this.k;
+    wctx.clearRect(0, 0, wallCv.width, wallCv.height);
+    wctx.globalCompositeOperation = 'source-over'; wctx.fillStyle = w.color;
+    wctx.fillRect(c.x - c.x * k, c.y - c.y * k, cv.width * k, cv.height * k);
+    wctx.globalCompositeOperation = 'destination-out'; wctx.fillStyle = wctx.strokeStyle = '#000';
+    holePath(wctx, this.P, k, p => ({ x: sx(p.x), y: sy(p.y) }), R.s);
+    wctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.35 + 0.5 * k; ctx.drawImage(wallCv, 0, 0); ctx.globalAlpha = 1;
+    if (this.phase === 'come') {
+      ctx.fillStyle = '#fff'; ctx.font = '800 40px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(w.name + (w.noPreview ? ' (미리보기 없음)' : ''), 28, cv.height - 36);
+    }
+  }
+};
+
+const GAMES = [Snow, Mole, Snack, Fruit, Wall];
+
+// ================= 진행 =================
+let state = 'menu', game = null, calibBuf = [], calibStart = 0, t0 = 0, lastT = 0;
+function show(id, on) { $(id).classList.toggle('hide', !on); }
+function msg(big, sub) { $('msgBig').textContent = big || ''; $('msgSub').textContent = sub || ''; }
+
+const gamesEl = $('games');
+for (const g of GAMES) {
+  const b = document.createElement('button'); b.className = 'g'; b.style.background = g.color;
+  const n = document.createElement('b'); n.textContent = g.name;
+  const d = document.createElement('span'); d.textContent = g.desc;
+  b.append(n, d); b.onclick = () => choose(g); gamesEl.append(b);
+}
+$('fs').onclick = () => { const e = document.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen || (() => {})).call(e); };
+$('again').onclick = () => choose(game);
+$('toMenu').onclick = () => { show('result', false); show('menu', true); state = 'menu'; };
+
+async function choose(g) {
+  game = g; show('menu', false); show('result', false);
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  try { AC && AC.resume(); } catch (e) {}
+  if (!landmarker) {
+    state = 'loading'; msg('', '카메라와 동작 인식 준비 중… (처음엔 10~30초)');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      video.srcObject = stream;
-      await new Promise(r => video.onloadedmetadata = r);
-      await video.play();
-      resize();
-      setText('동작 인식 준비 중…', '처음엔 10~30초 걸릴 수 있어요');
+      video.srcObject = stream; await new Promise(r => video.onloadedmetadata = r); await video.play(); resize();
       const { PoseLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
       const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
       const make = d => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
       try { landmarker = await make('GPU'); } catch (e) { landmarker = await make('CPU'); }
-      startCalib();
       requestAnimationFrame(loop);
-    } catch (e) {
-      setText('시작하지 못했어요', String(e && e.message || e));
-      $('intro').classList.remove('hide');
+    } catch (e) { msg('', '시작하지 못했어요: ' + (e && e.message || e)); show('menu', true); state = 'menu'; return; }
+  }
+  state = 'calib'; calibBuf = []; calibStart = 0;
+}
+
+let lastVT = -1, fpsN = 0, fpsT = 0;
+function loop(now) {
+  if (video.readyState >= 2 && video.currentTime !== lastVT) {
+    lastVT = video.currentTime; let raw = null;
+    try { const r = landmarker.detectForVideo(video, now); raw = r.landmarks && r.landmarks[0] || null; } catch (e) {}
+    lm = smooth(raw, now); fpsN++;
+  }
+  if (now - fpsT > 1000) { $('fps').textContent = '초당 ' + Math.round(fpsN * 1000 / (now - fpsT || 1)) + '프레임'; fpsN = 0; fpsT = now; }
+  const t = now / 1000, dt = Math.min(0.05, lastT ? t - lastT : 1 / 60); lastT = t;
+  const j = joints();
+
+  ctx.save();
+  if (now < G.shakeUntil) ctx.translate(rand(-14, 14), rand(-10, 10));
+  ctx.fillStyle = '#0b0f24'; ctx.fillRect(-20, -20, cv.width + 40, cv.height + 40);
+  ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(R.x + VW * R.s, R.y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, VW * R.s, VH * R.s); ctx.restore();
+
+  if (state === 'calib') {
+    show('hud', false);
+    const why = calibCheck(j);
+    if (why) { calibStart = 0; calibBuf = []; msg('', game.name + ' · ' + why); }
+    else {
+      if (!calibStart) calibStart = now;
+      calibBuf.push(j);
+      const left = 2 - (now - calibStart) / 1000;
+      msg(left > 0 ? Math.ceil(left) : '', '좋아요! 그대로…');
+      if (left <= 0) { calib = buildCalib(calibBuf); state = 'count'; t0 = t; resetScore(); }
     }
-  };
-  $('again').onclick = () => { $('done').classList.add('hide'); startGame(); };
-  $('recal').onclick = () => { $('done').classList.add('hide'); startCalib(); };
-
-  function startCalib() { state = 'calib'; calibStart = 0; calibBuf = []; calib = null; }
-  function startGame() { state = 'ready'; t0 = performance.now(); wallIdx = 0; scores = []; }
-
-  // ---------- 몸 크기 맞추기 ----------
-  function stepCalib(now, j) {
-    setText('몸 크기 맞추기', '양팔을 옆으로 쭉 펴고 3초 동안 가만히 서 주세요');
-    if (!j) { calibStart = 0; calibBuf = []; $('sub').textContent = '사람이 보이지 않아요. 카메라 앞에 서 주세요'; return; }
-    if (j.la.v < 0.5 || j.ra.v < 0.5) { calibStart = 0; calibBuf = []; $('sub').textContent = '발끝까지 보이게 조금 뒤로 물러나 주세요'; return; }
-    const ms = mid(j.ls, j.rs), mh = mid(j.lh, j.rh), T = dist(ms, mh);
-    const sw = Math.abs(j.rs.x - j.ls.x), ww = Math.abs(j.rw.x - j.lw.x);
-    const level = Math.abs(j.lw.y - j.ls.y) < 0.4 * T && Math.abs(j.rw.y - j.rs.y) < 0.4 * T;
-    if (!(level && ww > 2.4 * sw)) { calibStart = 0; calibBuf = []; return; }
-    if (!calibStart) calibStart = now;
-    calibBuf.push(j);
-    const left = 3 - (now - calibStart) / 1000;
-    $('big').textContent = left > 0 ? Math.ceil(left) : '';
-    if (left <= 0) {
-      calib = buildCalib(calibBuf);
-      startGame();
-    }
   }
-  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-  function buildCalib(buf) {
-    const avg = k => { let x = 0, y = 0; for (const f of buf) { x += f[k].x; y += f[k].y; } return { x: x / buf.length, y: y / buf.length }; };
-    const A = {}; for (const k of Object.keys(J)) A[k] = avg(k);
-    const C = mid(A.lh, A.rh), S = mid(A.ls, A.rs), T = dist(S, C);
-    const d2 = (a, b) => norm(b.x - a.x, b.y - a.y);
-    const ears = mid(A.lear, A.rear);
-    return {
-      C, T,
-      sw: dist(A.ls, A.rs) / 2 / T, hw: dist(A.lh, A.rh) / 2 / T,
-      nk: dist(S, A.nose) / T, eo: dist(A.lear, A.rear) / 2 / T, eu: (A.nose.y - ears.y) / T,
-      ua: (dist(A.ls, A.le) + dist(A.rs, A.re)) / 2 / T, fa: (dist(A.le, A.lw) + dist(A.re, A.rw)) / 2 / T,
-      th: (dist(A.lh, A.lk) + dist(A.rh, A.rk)) / 2 / T, sh: (dist(A.lk, A.la) + dist(A.rk, A.ra)) / 2 / T,
-      ll: [d2(A.lh, A.lk), d2(A.lk, A.la)], rl: [d2(A.rh, A.rk), d2(A.rk, A.ra)]
-    };
+  if (state === 'count') {
+    const left = 3 - (t - t0);
+    const shown = Math.ceil(left);
+    if (shown !== Loop.lastCount && shown > 0) { snd(440, 0.15, 'square', 0.12); Loop.lastCount = shown; }
+    msg(left > 0 ? shown : '', game.name);
+    if (left <= 0) { state = 'play'; t0 = t; game.start(t); snd(880, 0.3, 'square', 0.15); Loop.lastCount = 0; show('hud', true); $('hudName').textContent = game.name; }
   }
-
-  // 벽 자세의 목표 위치(영상 좌표): 몸 크기 맞추기에서 잰 길이로 뼈대를 다시 만든다
-  function targetPose(w) {
-    const c = calib, T = c.T, P = {};
-    const a = (w.lean || 0) * Math.PI / 180;
-    const u = [Math.sin(a), -Math.cos(a)], p = [Math.cos(a), Math.sin(a)];
-    const add = (o, d, len) => ({ x: o.x + d[0] * len * T, y: o.y + d[1] * len * T });
-    const H = { x: c.C.x, y: c.C.y + (w.drop || 0) * T };
-    const S = add(H, u, 1);
-    P.ls = add(S, p, -c.sw); P.rs = add(S, p, c.sw);
-    P.lh = add(H, p, -c.hw); P.rh = add(H, p, c.hw);
-    P.nose = add(S, u, c.nk);
-    const eb = add(P.nose, u, c.eu);
-    P.lear = add(eb, p, -c.eo); P.rear = add(eb, p, c.eo);
-    const limb = (o, m, e, dirs, l1, l2) => { P[m] = add(P[o], dirs[0], l1); P[e] = add(P[m], dirs[1], l2); };
-    limb('ls', 'le', 'lw', w.la, c.ua, c.fa); limb('rs', 're', 'rw', w.ra, c.ua, c.fa);
-    limb('lh', 'lk', 'la', w.ll || c.ll, c.th, c.sh); limb('rh', 'rk', 'ra', w.rl || c.rl, c.th, c.sh);
-    return P;
+  if (state === 'play') {
+    const el = t - t0;
+    const p = game.dur ? el / game.dur : game.progress();
+    if (game.dur) G.fever = game.dur - el <= 10;
+    game.dt = dt * 60;
+    game.update(now, t, p, j, dt);
+    game.draw(now, t);
+    msg('', j ? '' : '사람이 보이지 않아요!');
+    $('hudScore').textContent = G.score;
+    $('hudCombo').textContent = (G.combo >= 3 ? G.combo + ' 콤보! ×' + mult().toFixed(1) : '') + (G.fever ? '  🔥 피버 타임' : '');
+    $('hudTime').textContent = game.dur ? Math.max(0, Math.ceil(game.dur - el)) + '초' : game.timeText();
+    if ((game.dur && el >= game.dur) || game.done) finish();
   }
-
-  // 구멍 모양 그리기 (k = 벽이 다가오는 정도, 1 = 도착)
-  function holePath(c, P, k, toScreen) {
-    const { C, T } = calib;
-    const q = p => toScreen({ x: C.x + (p.x - C.x) * k, y: C.y + (p.y - C.y) * k });
-    const r = tol * T * k * (toScreen === scr ? R.s : maskScale * R.s);
-    c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = r * 2;
-    c.beginPath();
-    for (const [a, b] of LINKS) { const A = q(P[a]), B = q(P[b]); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); }
-    const n = q(P.nose), ms = q(mid(P.ls, P.rs)); c.moveTo(ms.x, ms.y); c.lineTo(n.x, n.y);
-    c.stroke();
-    c.beginPath();
-    for (const kk of ['ls', 'rs', 'rh', 'lh']) { const A = q(P[kk]); c.lineTo(A.x, A.y); }
-    c.closePath(); c.fill();
-    c.beginPath(); c.arc(n.x, n.y, r * 1.35, 0, Math.PI * 2); c.fill();
-  }
-  const scr = p => ({ x: sx(p.x), y: sy(p.y) });
-  const mskP = p => ({ x: sx(p.x) * maskScale, y: sy(p.y) * maskScale });
-
-  function buildMask(P) {
-    const m = document.createElement('canvas');
-    m.width = Math.ceil(cv.width * maskScale); m.height = Math.ceil(cv.height * maskScale);
-    const mc = m.getContext('2d'); mc.fillStyle = mc.strokeStyle = '#fff';
-    holePath(mc, P, 1, mskP);
-    return { w: m.width, data: mc.getImageData(0, 0, m.width, m.height).data };
-  }
-  function inHole(p) {
-    const x = Math.round(sx(p.x) * maskScale), y = Math.round(sy(p.y) * maskScale);
-    if (x < 0 || y < 0 || x >= mask.w) return false;
-    const i = (y * mask.w + x) * 4 + 3;
-    return (mask.data[i] || 0) > 0;
-  }
-
-  function drawWall(w, P, k) {
-    const { C } = calib, c = scr(C);
-    wctx.clearRect(0, 0, wallCv.width, wallCv.height);
-    wctx.globalCompositeOperation = 'source-over';
-    wctx.fillStyle = w.color;
-    const x0 = c.x + (0 - c.x) * k, y0 = c.y + (0 - c.y) * k;
-    wctx.fillRect(x0, y0, cv.width * k, cv.height * k);
-    wctx.strokeStyle = 'rgba(0,0,0,.25)'; wctx.lineWidth = 6 * k; wctx.strokeRect(x0, y0, cv.width * k, cv.height * k);
-    wctx.globalCompositeOperation = 'destination-out';
-    wctx.fillStyle = wctx.strokeStyle = '#000';
-    holePath(wctx, P, k, scr);
-    wctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.35 + 0.5 * k; ctx.drawImage(wallCv, 0, 0); ctx.globalAlpha = 1;
-  }
-
-  function drawSkeleton(j, colors) {
-    if (!j) return;
-    ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.beginPath();
+  // 뼈대 (벽 통과하기에서는 판정 색)
+  if (j && state !== 'menu') {
+    ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath();
     for (const [a, b] of LINKS) { ctx.moveTo(sx(j[a].x), sy(j[a].y)); ctx.lineTo(sx(j[b].x), sy(j[b].y)); }
     ctx.stroke();
-    for (const k of JUDGE) {
+    const colors = state === 'play' && game === Wall ? Wall.colors : null;
+    for (const k of (game === Wall ? WALL_JUDGE : ['lw', 'rw', 'la', 'ra', 'nose'])) {
       ctx.fillStyle = colors ? (colors[k] ? '#38d27a' : '#ff4d4d') : '#ffcc33';
-      ctx.beginPath(); ctx.arc(sx(j[k].x), sy(j[k].y), 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx(j[k].x), sy(j[k].y), k === 'lw' || k === 'rw' ? 14 : 9, 0, 7); ctx.fill();
     }
   }
-
-  // ---------- 메인 루프 ----------
-  let lastVT = -1;
-  function loop(now) {
-    if (video.readyState >= 2 && video.currentTime !== lastVT) {
-      lastVT = video.currentTime;
-      try { const res = landmarker.detectForVideo(video, now); lm = res.landmarks && res.landmarks[0] || null; } catch (e) { lm = null; }
-      fpsN++;
-    }
-    if (now - fpsT > 1000) { $('fps').textContent = '초당 ' + (fpsN * 1000 / (now - fpsT)).toFixed(0) + '프레임'; fpsN = 0; fpsT = now; }
-
-    ctx.fillStyle = '#0d1020'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.save(); ctx.globalAlpha = 0.55;
-    ctx.translate(R.x + R.w, R.y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, R.w, R.h);
-    ctx.restore();
-
-    const j = joints();
-    let colors = null;
-
-    if (state === 'calib') stepCalib(now, j);
-
-    if (state === 'ready') {
-      const left = (READY_MS - (now - t0)) / 1000;
-      setText('준비!', '바닥 표시 위치에 서서 벽을 기다리세요', left > 0 ? Math.ceil(left) : '');
-      if (left <= 0) beginWall(now);
-    }
-
-    if (state === 'wall') {
-      const w = WALLS[wallIdx], P = w.P, el = now - t0, APPROACH = w.ms;
-      const k = Math.min(1, 0.22 + 0.78 * Math.pow(Math.min(1, el / APPROACH), 1.6));
-      drawWall(w, P, k);
-      setText((wallIdx + 1) + '/' + WALLS.length + ' · ' + w.name, w.noPreview ? '마지막 벽! 이번엔 미리보기가 없어요' : '구멍 모양에 몸을 맞추세요', el < APPROACH && APPROACH - el < 3000 ? Math.ceil((APPROACH - el) / 1000) : '');
-      if (!w.noPreview && el >= APPROACH - 1200 && j) { colors = {}; for (const kk of JUDGE) colors[kk] = j[kk].v >= 0.3 && inHole(j[kk]); }
-      if (el >= APPROACH && j) {
-        judgeFrames++;
-        for (const kk of JUDGE) if (j[kk].v >= 0.3 && inHole(j[kk])) judgeHits[kk]++;
-      }
-      if (el >= APPROACH + JUDGE_MS) {
-        const pass = {}; let n = 0;
-        for (const kk of JUDGE) { pass[kk] = judgeFrames > 0 && judgeHits[kk] / judgeFrames >= 0.5; if (pass[kk]) n++; }
-        lastScore = Math.round(n / JUDGE.length * 100); lastJoints = { pass, n };
-        scores.push({ name: w.name, score: lastScore, n });
-        state = 'result'; t0 = now;
-      }
-    }
-
-    if (state === 'result') {
-      const w = WALLS[wallIdx];
-      drawWall(w, w.P, 1);
-      colors = lastJoints.pass;
-      setText(lastScore >= 80 ? '통과!' : lastScore >= 50 ? '아깝다!' : '쾅!', '15개 지점 중 ' + lastJoints.n + '개 통과 (머리·관절)', lastScore + '점');
-      if (now - t0 >= RESULT_MS) {
-        wallIdx++;
-        if (wallIdx < WALLS.length) beginWall(now); else finish();
-      }
-    }
-
-    drawSkeleton(j, colors);
-    requestAnimationFrame(loop);
+  // 점수 팝업
+  G.pops = G.pops.filter(q => now - q.t < 800);
+  for (const q of G.pops) {
+    const a = 1 - (now - q.t) / 800; ctx.globalAlpha = a; ctx.fillStyle = q.color; ctx.font = '900 44px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(q.text, sx(q.x), sy(q.y) - (1 - a) * 60); ctx.globalAlpha = 1;
   }
+  if (G.fever && state === 'play') { ctx.strokeStyle = Math.floor(now / 150) % 2 ? '#ff4d4d' : '#ffb703'; ctx.lineWidth = 18; ctx.strokeRect(9, 9, cv.width - 18, cv.height - 18); }
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+const Loop = { lastCount: 0 };
 
-  function beginWall(now) {
-    const w = WALLS[wallIdx];
-    w.P = targetPose(w);
-    mask = buildMask(w.P);
-    judgeHits = {}; for (const kk of JUDGE) judgeHits[kk] = 0; judgeFrames = 0;
-    state = 'wall'; t0 = now;
-  }
-
-  function finish() {
-    state = 'done';
-    setText('', '', '');
-    const total = Math.round(scores.reduce((a, b) => a + b.score, 0) / scores.length);
-    $('doneTitle').textContent = '평균 ' + total + '점';
-    const tb = $('doneTable'); tb.textContent = '';
-    for (const s of scores) {
-      const tr = document.createElement('tr');
-      const a = document.createElement('td'); a.textContent = s.name;
-      const b = document.createElement('td'); b.textContent = s.n + '/15 지점';
-      const c = document.createElement('td'); c.className = 'n'; c.textContent = s.score + '점';
-      tr.append(a, b, c); tb.append(tr);
-    }
-    $('done').classList.remove('hide');
-  }
+function finish() {
+  state = 'result'; show('hud', false); msg('', '');
+  snd(660, 0.15, 'triangle'); setTimeout(() => snd(880, 0.3, 'triangle'), 150);
+  $('resTitle').textContent = game.name + ' 결과';
+  $('resScore').textContent = G.score + '점';
+  $('resDetail').textContent = '성공 ' + G.hits + ' · 놓침 ' + G.misses + ' · 폭탄·실수 ' + G.bads + ' · 최고 콤보 ' + G.maxCombo;
+  show('result', true);
+}
 }
 </script>
 </body>
